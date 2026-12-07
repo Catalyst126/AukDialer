@@ -39,12 +39,16 @@ fun HeaderSearchContent(
     search: HeaderSearchState,
     navigator: DestinationsNavigator,
     modifier: Modifier = Modifier,
+    animate: Boolean = true,
     content: @Composable () -> Unit
 ) {
     BackHandler(enabled = search.expanded) { search.close() }
     AnimatedContent(
         targetState = search.expanded,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        transitionSpec = {
+            if (animate) fadeIn() togetherWith fadeOut()
+            else EnterTransition.None togetherWith ExitTransition.None
+        },
         modifier = modifier,
         label = "HeaderSearchContent"
     ) { searching ->

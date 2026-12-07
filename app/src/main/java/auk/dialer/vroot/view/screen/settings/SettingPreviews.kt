@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,8 +28,10 @@ import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -35,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
+import auk.dialer.vroot.view.components.FloatingHeaderSurface
+import auk.dialer.vroot.view.theme.LocalHeaderColor
+import auk.dialer.vroot.view.theme.LocalOnHeaderColor
 import auk.dialer.vroot.view.theme.aukAvatarShape
 import auk.dialer.vroot.view.theme.callColors
 
@@ -171,4 +178,35 @@ fun CardRoundnessPreview(roundnessDp: Int) {
             .background(scheme.surfaceContainerHighest, RoundedCornerShape(cornerRadius))
             .border(1.dp, scheme.outlineVariant, RoundedCornerShape(cornerRadius))
     )
+}
+
+@Composable
+internal fun HeaderStylePreview(floating: Boolean) {
+    val sample: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(22.dp).padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(width = 12.dp, height = 3.dp)
+                    .background(LocalOnHeaderColor.current, MaterialTheme.shapes.extraSmall)
+            )
+            Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(12.dp))
+        }
+    }
+
+    Surface(
+        modifier = Modifier.width(56.dp).height(32.dp),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Box {
+            if (floating) {
+                FloatingHeaderSurface(Modifier.padding(horizontal = 4.dp, vertical = 3.dp), content = sample)
+            } else {
+                Surface(color = LocalHeaderColor.current, contentColor = LocalOnHeaderColor.current, content = sample)
+            }
+        }
+    }
 }

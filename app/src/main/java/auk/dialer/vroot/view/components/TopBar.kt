@@ -2,12 +2,19 @@ package auk.dialer.vroot.view.components
 
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,16 +47,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import auk.dialer.vroot.R
 import auk.dialer.vroot.controller.util.PreferenceManager
 import auk.dialer.vroot.view.theme.LocalHeaderColor
 import auk.dialer.vroot.view.theme.LocalOnHeaderColor
+import auk.dialer.vroot.view.theme.LocalPlainBars
 import com.ramcosta.composedestinations.generated.destinations.SettingsScreenDestination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import org.koin.compose.koinInject
@@ -68,35 +77,48 @@ fun TopBar(
     title: String,
     search: HeaderSearchState,
     hasFilters: Boolean = true,
-    onMenuClick: (() -> Unit)? = null
+    onMenuClick: (() -> Unit)? = null,
+    floating: Boolean = false,
+    animate: Boolean = true,
+    filterBar: (@Composable () -> Unit)? = null
 ) {
     val prefs = koinInject<PreferenceManager>()
     val filtersVisible by prefs.showHeaderFilters.collectAsState()
-    // With the filter row hidden this is the last thing in the header, and 4dp put it right against
-    // the header's own edge. Only this collapsed case changes, so the spacing above the filter row,
-    // when it's shown, stays exactly as it was.
-    val rowPadding = PaddingValues(
-        start = 16.dp,
-        end = 16.dp,
-        top = 4.dp,
-        bottom = if (hasFilters && filtersVisible && !search.expanded) 4.dp else 12.dp
-    )
+    val showFilters = hasFilters && filtersVisible && !search.expanded
+    val actionSize = if (floating) 48.dp else TopBarActionButtonSize
+    val rowPadding = if (floating) {
+        PaddingValues(start = 12.dp, end = 8.dp, top = 4.dp, bottom = if (showFilters) 0.dp else 4.dp)
+    } else {
+        PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (showFilters) 4.dp else 12.dp)
+    }
 
-    AukAccentHeader {
+    val filters: @Composable () -> Unit = {
+        if (filterBar != null) {
+            AnimatedVisibility(
+                visible = showFilters,
+                enter = if (animate) fadeIn() + expandVertically() else EnterTransition.None,
+                exit = if (animate) fadeOut() + shrinkVertically() else ExitTransition.None
+            ) {
+                filterBar()
+            }
+        }
+    }
+    val actions: @Composable () -> Unit = {
         Box {
-            Row(
+            if (!floating || !search.expanded) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(rowPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (floating) 4.dp else 8.dp)
             ) {
                 // With the side menu, the button that opens it.
                 onMenuClick?.let {
                     TopBarAction(
                         icon = Icons.Default.Menu,
                         contentDescription = stringResource(R.string.content_desc_open_menu),
-                        onClick = it
+                        onClick = it,
+                        size = actionSize
                     )
                 }
                 AukTopBarTitle(
@@ -108,7 +130,8 @@ fun TopBar(
                 TopBarAction(
                     icon = Icons.Default.Search,
                     contentDescription = stringResource(R.string.top_bar_search_placeholder),
-                    onClick = search::open
+                    onClick = search::open,
+                    size = actionSize
                 )
 
                 if (hasFilters) {
@@ -116,13 +139,17 @@ fun TopBar(
                         onClick = {
                             prefs.setShowHeaderFilters(!filtersVisible)
                         },
-                        modifier = Modifier.size(TopBarActionButtonSize),
+                        modifier = Modifier.size(actionSize),
                         shape = CircleShape,
-                        color = if (filtersVisible) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        contentColor = if (filtersVisible) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            LocalOnHeaderColor.current
+                        color = when {
+                            filtersVisible && floating -> MaterialTheme.colorScheme.secondaryContainer
+                            filtersVisible -> MaterialTheme.colorScheme.primary
+                            else -> LocalHeaderColor.current
+                        },
+                        contentColor = when {
+                            filtersVisible && floating -> MaterialTheme.colorScheme.onSecondaryContainer
+                            filtersVisible -> MaterialTheme.colorScheme.onPrimary
+                            else -> LocalOnHeaderColor.current
                         }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -141,7 +168,8 @@ fun TopBar(
                     TopBarAction(
                         icon = Icons.Default.Tune,
                         contentDescription = stringResource(R.string.settings_title),
-                        onClick = { navigator.navigate(SettingsScreenDestination) }
+                        onClick = { navigator.navigate(SettingsScreenDestination) },
+                        size = actionSize
                     )
                 }
             }
@@ -149,12 +177,52 @@ fun TopBar(
             AnimatedVisibility(
                 visible = search.expanded,
                 modifier = Modifier.align(Alignment.TopEnd),
-                enter = expandHorizontally(animationSpec = tween(SearchRevealMillis), expandFrom = Alignment.End),
-                exit = shrinkHorizontally(animationSpec = tween(SearchRevealMillis), shrinkTowards = Alignment.End)
+                enter = if (animate) expandHorizontally(
+                    animationSpec = tween(SearchRevealMillis),
+                    expandFrom = Alignment.End
+                ) else EnterTransition.None,
+                exit = if (animate) shrinkHorizontally(
+                    animationSpec = tween(SearchRevealMillis),
+                    shrinkTowards = Alignment.End
+                ) else ExitTransition.None
             ) {
-                HeaderSearchField(search = search, padding = rowPadding)
+                HeaderSearchField(search = search, padding = rowPadding, actionSize = actionSize, floating = floating)
             }
         }
+    }
+    if (floating) {
+        FloatingHeaderSurface(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+        ) {
+            Column {
+                actions()
+                filters()
+            }
+        }
+    } else {
+        Column {
+            AukAccentHeader { actions() }
+            filters()
+        }
+    }
+}
+
+@Composable
+internal fun FloatingHeaderSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val containerColor = if (LocalPlainBars.current) scheme.surfaceContainerLow else scheme.surfaceContainer
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = containerColor,
+        contentColor = scheme.onSurface
+    ) {
+        CompositionLocalProvider(
+            LocalHeaderColor provides containerColor,
+            LocalOnHeaderColor provides scheme.onSurface,
+            LocalPlainBars provides true,
+            content = content
+        )
     }
 }
 
@@ -163,12 +231,17 @@ fun TopBar(
  * back up to 56dp tall whatever height it asked for. Sized directly instead.
  */
 @Composable
-private fun TopBarAction(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
+private fun TopBarAction(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    size: Dp
+) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(TopBarActionButtonSize),
+        modifier = Modifier.size(size),
         shape = CircleShape,
-        color = Color.Transparent,
+        color = LocalHeaderColor.current,
         contentColor = LocalOnHeaderColor.current
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -179,7 +252,12 @@ private fun TopBarAction(icon: ImageVector, contentDescription: String, onClick:
 
 /** The search row, on the header's own colour so it covers the row it unrolls over. */
 @Composable
-private fun HeaderSearchField(search: HeaderSearchState, padding: PaddingValues) {
+private fun HeaderSearchField(
+    search: HeaderSearchState,
+    padding: PaddingValues,
+    actionSize: Dp,
+    floating: Boolean
+) {
     val onHeader = LocalOnHeaderColor.current
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -200,7 +278,8 @@ private fun HeaderSearchField(search: HeaderSearchState, padding: PaddingValues)
             onClick = {
                 focusManager.clearFocus()
                 search.close()
-            }
+            },
+            size = actionSize
         )
         BasicTextField(
             value = search.query,
@@ -220,7 +299,8 @@ private fun HeaderSearchField(search: HeaderSearchState, padding: PaddingValues)
                         Text(
                             text = stringResource(R.string.search_contacts_placeholder),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = onHeader.copy(alpha = 0.7f),
+                            color = if (floating) MaterialTheme.colorScheme.onSurfaceVariant
+                                else onHeader.copy(alpha = 0.7f),
                             maxLines = 1
                         )
                     }
@@ -232,10 +312,11 @@ private fun HeaderSearchField(search: HeaderSearchState, padding: PaddingValues)
             TopBarAction(
                 icon = Icons.Default.Close,
                 contentDescription = stringResource(R.string.action_clear),
-                onClick = { search.query = "" }
+                onClick = { search.query = "" },
+                size = actionSize
             )
         } else {
-            Spacer(Modifier.size(TopBarActionButtonSize))
+            Spacer(Modifier.size(actionSize))
         }
     }
 }

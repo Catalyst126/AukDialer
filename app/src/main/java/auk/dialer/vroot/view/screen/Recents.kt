@@ -82,7 +82,8 @@ fun RecentScreenContent(
     navigator: DestinationsNavigator,
     onSelectionStateChange: ((Boolean, (@Composable () -> Unit)?) -> Unit)? = null,
     onFilterBarChange: ((@Composable () -> Unit) -> Unit)? = null,
-    isShown: Boolean = true
+    isShown: Boolean = true,
+    showDialpadButton: Boolean = true
 ) {
     val permState = rememberPermissionState(Manifest.permission.READ_CALL_LOG)
     val listState = rememberLazyListState()
@@ -222,16 +223,8 @@ fun RecentScreenContent(
                         }
                     }
                 )
-                if (selectedEntries.isEmpty()) {
-                    FloatingActionButton(
-                        onClick = { navigator.navigate(DialPadScreenDestination()) },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        shape = RoundedCornerShape(20.dp),
-                        elevation = FloatingActionButtonDefaults.elevation(0.dp)
-                    ) {
-                        Icon(Icons.Default.Dialpad, stringResource(R.string.content_desc_dialpad))
-                    }
+                if (showDialpadButton && selectedEntries.isEmpty()) {
+                    MainDialpadButton(onClick = { navigator.navigate(DialPadScreenDestination()) })
                 }
             }
         }

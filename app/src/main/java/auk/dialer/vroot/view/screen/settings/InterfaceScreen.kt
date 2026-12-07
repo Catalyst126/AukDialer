@@ -84,6 +84,9 @@ fun InterfaceScreen(
     var plainBars by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_PLAIN_BARS, false)) }
     var defaultBottomBar by remember { mutableStateOf(prefs.getInt(PreferenceManager.KEY_DEFAULT_BOTTOM_NAV, PreferenceManager.TAB_RECENTS)) }
     var mergeFavorites by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_MERGE_FAVORITES_RECENTS, true)) }
+    var floatingTopBar by remember {
+        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_FLOATING_TOP_BAR, false))
+    }
     var iconOnlyNav by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_ICON_ONLY_NAV, false)) }
     var sideMenu by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_SIDE_MENU, false)) }
     var sideMenuSwipe by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_SIDE_MENU_SWIPE, false)) }
@@ -166,7 +169,11 @@ fun InterfaceScreen(
         stringResource(R.string.option_standard) to 0,
         stringResource(R.string.settings_interface_transition_zoom) to 1,
         stringResource(R.string.settings_interface_transition_fade) to 2,
-        stringResource(R.string.settings_interface_transition_none) to 3
+        stringResource(R.string.settings_interface_transition_none) to PreferenceManager.TRANSITION_STYLE_NONE
+    )
+    val topBarOptions = listOf(
+        stringResource(R.string.settings_bar_style_attached) to 0,
+        stringResource(R.string.settings_top_bar_style_floating) to 1
     )
     val bottomBarOptions = listOf(
         stringResource(R.string.nav_recents) to PreferenceManager.TAB_RECENTS,
@@ -359,6 +366,19 @@ fun InterfaceScreen(
 
                 item {
                     AukExpressiveCard(title = stringResource(R.string.settings_group_navigation)) {
+                        AukSelectListItem(
+                            headline = stringResource(R.string.settings_top_bar_style),
+                            supporting = topBarOptions[if (floatingTopBar) 1 else 0].first,
+                            leadingIcon = Icons.Outlined.ViewAgenda,
+                            options = topBarOptions,
+                            selectedValue = if (floatingTopBar) 1 else 0,
+                            onValueChange = {
+                                floatingTopBar = it == 1
+                                prefs.setBoolean(PreferenceManager.KEY_FLOATING_TOP_BAR, floatingTopBar)
+                            },
+                            preview = { HeaderStylePreview(floating = it == 1) }
+                        )
+                        AukDivider(Modifier.padding(horizontal = 16.dp))
                         AukSwitchListItem(
                             headline = stringResource(R.string.settings_interface_side_menu),
                             supporting = stringResource(R.string.settings_interface_side_menu_supporting),
@@ -561,7 +581,7 @@ private fun OptionIconPreview(icon: ImageVector) {
 private fun transitionStyleIcon(style: Int): ImageVector = when (style) {
     1 -> Icons.AutoMirrored.Outlined.CompareArrows
     2 -> Icons.Outlined.AutoAwesome
-    3 -> Icons.Outlined.Block
+    PreferenceManager.TRANSITION_STYLE_NONE -> Icons.Outlined.Block
     else -> Icons.Outlined.Animation
 }
 

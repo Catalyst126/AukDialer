@@ -268,6 +268,8 @@ class PreferenceManager(context: Context) : SharedPreferences.OnSharedPreference
         const val KEY_GRADIENT_AVATARS = "gradient_avatars"
         const val KEY_SHOW_PICTURE = "show_picture"
         const val KEY_ICON_ONLY_NAV = "icon_only_nav"
+        const val KEY_FLOATING_TOP_BAR = "floating_top_bar"
+        const val KEY_FLOATING_BOTTOM_NAV = "floating_bottom_nav"
         const val KEY_FLIP_BOTTOM_NAV = "flip_bottom_nav"
         const val KEY_DEFAULT_BOTTOM_NAV = "default_bottom_nav"
         const val KEY_DTMF_TONE = "dtmf_tone"
@@ -287,6 +289,7 @@ class PreferenceManager(context: Context) : SharedPreferences.OnSharedPreference
         const val KEY_SHOW_DIVIDERS = "show_dividers"
         const val KEY_SHOW_HEADER_FILTERS = "show_header_filters"
         const val KEY_TRANSITION_STYLE = "transition_animation_style"
+        const val TRANSITION_STYLE_NONE = 3
         const val KEY_DIALPAD_STYLE = "dialpad_style"
         const val KEY_VOICEMAIL_NUMBER = "voicemail_number"
         const val KEY_VOICEMAIL_VIBRATION = "voicemail_vibration"

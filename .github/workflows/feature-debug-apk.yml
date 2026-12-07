@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/custom-app-icons
+      - feature/floating-main-interface
 
 permissions:
   contents: read
