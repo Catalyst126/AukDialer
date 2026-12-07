@@ -421,4 +421,11 @@
         <item quantity="many">%1$d contactos privados</item>
         <item quantity="other">%1$d contactos privados</item>
     </plurals>
+    <string name="settings_top_bar_style">Estilo de la barra superior</string>
+    <string name="settings_bar_style_attached">Anclada</string>
+    <string name="settings_top_bar_style_floating">Flotante</string>
+    <string name="settings_bottom_nav_style">Estilo de la navegaci?n inferior</string>
+    <string name="settings_bottom_nav_style_floating">Barra flotante dividida</string>
+    <string name="settings_bottom_nav_style_side_menu">Disponible cuando el men? lateral est? desactivado</string>
+    <string name="nav_more_tabs">M?s</string>
 </resources>

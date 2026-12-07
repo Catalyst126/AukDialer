@@ -770,4 +770,11 @@
         <item>Gris</item>
         <item>Gris bleu</item>
     </string-array>
+    <string name="settings_top_bar_style">Style de la barre sup?rieure</string>
+    <string name="settings_bar_style_attached">Ancr?e</string>
+    <string name="settings_top_bar_style_floating">Flottante</string>
+    <string name="settings_bottom_nav_style">Style de la navigation inf?rieure</string>
+    <string name="settings_bottom_nav_style_floating">Barre flottante s?par?e</string>
+    <string name="settings_bottom_nav_style_side_menu">Disponible lorsque le menu lat?ral est d?sactiv?</string>
+    <string name="nav_more_tabs">Plus</string>
 </resources>
