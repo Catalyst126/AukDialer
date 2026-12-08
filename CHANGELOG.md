@@ -1,5 +1,25 @@
 # 📋 Changelog
 
+## 🚀 v0.9.4-alpha (2026-12-08)
+
+Visual voicemail listens to more carriers, and the app icon can be black, white or monochrome.
+
+### ✨ Added
+- **Black, white and monochrome app icons**, with a preview of the icon when you pick its color. Thanks to [Catalyst126](https://github.com/Catalyst126).
+
+### 🐛 Fixed
+- **Visual voicemail ignored the answer of some carriers**, such as one sent as a plain text SMS. It may help Bouygues Telecom, which also gets the client name it expects. Still experimental.
+
+## 🚀 v0.9.3-alpha (2026-12-08)
+
+Forwarded calls say so, and visual voicemail tries harder with carriers that stay silent.
+
+### ✨ Added
+- **Forwarded calls are marked** on the call screen, with the number they were forwarded from when the carrier gives it.
+
+### 🔄 Changed
+- **Visual voicemail setup asks the carrier to switch the mailbox on** when it does not answer the first request, as Android's own phone app does. It may help carriers that stayed silent, such as Bouygues Telecom. Still experimental.
+
 ## 🚀 v0.9.2-alpha (2026-12-02)
 
 A new welcome screen, a smoother app, and call recordings that survive an uninstall.

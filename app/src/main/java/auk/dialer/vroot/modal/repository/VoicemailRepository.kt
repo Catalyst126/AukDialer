@@ -257,13 +257,8 @@ class VoicemailRepository(
             var registered = 0
             for (config in supported) {
                 try {
-                    // The prefix and port must come from the carrier: many only
-                    // send binary SMS on a vendor port, which a prefix-only
-                    // filter never catches.
                     telephonyManager.createForSubscriptionId(config.subscriptionId)
-                        .setVisualVoicemailSmsFilterSettings(
-                            buildSmsFilterSettings(config.clientPrefix, config.portNumber)
-                        )
+                        .setVisualVoicemailSmsFilterSettings(buildSmsFilterSettings(config.clientPrefix))
                     registered++
                 } catch (e: Exception) {
                     Log.w(LOG_TAG, "Filter registration failed subId=${config.subscriptionId}", e)
@@ -277,9 +272,15 @@ class VoicemailRepository(
         }
     }
 
-    override fun requestProvisioning(): List<VoicemailProbeResult> {
+    override fun requestProvisioning(): List<VoicemailProbeResult> = sendToEachSim(VvmRequestSender::sendStatus)
+
+    override fun requestActivation(): List<VoicemailProbeResult> = sendToEachSim(VvmRequestSender::sendActivate)
+
+    private fun sendToEachSim(
+        send: (Context, VvmCarrierConfig) -> VvmRequestSender.Result,
+    ): List<VoicemailProbeResult> {
         return VvmCarrierConfig.readAll(context).map { config ->
-            when (val result = VvmRequestSender.sendStatus(context, config)) {
+            when (val result = send(context, config)) {
                 is VvmRequestSender.Result.Sent -> VoicemailProbeResult(
                     config.subscriptionId,
                     config.carrierName,
@@ -347,13 +348,13 @@ class VoicemailRepository(
         if (sentAny) lastAutoProvisionAttemptMs = now
     }
 
-    private fun buildSmsFilterSettings(prefix: String, port: Int): VisualVoicemailSmsFilterSettings {
-        val builder = VisualVoicemailSmsFilterSettings.Builder().setClientPrefix(prefix)
-        // Only constrain the port when the carrier declares one, otherwise the
-        // filter would widen to unrelated data SMS.
-        if (port > 0) builder.setDestinationPort(port)
-        return builder.build()
-    }
+    /**
+     * Matches on the carrier's prefix alone, as Android's own dialer does. A message in the voicemail
+     * format is only taken for this app's when it comes to the port the filter names: carriers that
+     * answer a request with a plain text SMS, or on another port, would be missed.
+     */
+    private fun buildSmsFilterSettings(prefix: String): VisualVoicemailSmsFilterSettings =
+        VisualVoicemailSmsFilterSettings.Builder().setClientPrefix(prefix).build()
 
     private fun activeSubscriptions(): List<SubscriptionInfo>? {
         return try {
