@@ -261,7 +261,7 @@ private fun FloatingSplitDock(
                 MaterialTheme.typography.labelMedium.lineHeight.toDp()
             }.coerceAtLeast(16.dp)
         }
-        val shape = MaterialTheme.shapes.extraLarge
+        val shape = MaterialTheme.shapes.large
         Row(
             modifier = Modifier
                 .padding(horizontal = margin, vertical = 8.dp)

@@ -389,6 +389,9 @@
     <string name="theme_color_change_message">AukDialer will close so it can pick up your wallpaper colours. Open it again straight after.</string>
     <string name="settings_group_shape_motion">Shape &amp; motion</string>
     <string name="settings_group_navigation">Navigation</string>
+    <string name="settings_navigation_styles">Styles</string>
+    <string name="settings_navigation_styles_summary">Top bar and bottom navigation styles</string>
+    <string name="settings_top_bar_style_minimal">Minimal</string>
     <string name="settings_top_bar_style">Top bar style</string>
     <string name="settings_bar_style_attached">Attached</string>
     <string name="settings_top_bar_style_floating">Floating</string>

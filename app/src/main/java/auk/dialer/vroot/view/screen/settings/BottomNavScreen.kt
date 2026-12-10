@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.ViewStream
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,8 +35,6 @@ import auk.dialer.vroot.R
 import auk.dialer.vroot.view.components.AukTopBarTitle
 import auk.dialer.vroot.controller.util.PreferenceManager
 import auk.dialer.vroot.view.components.AukDivider
-import auk.dialer.vroot.view.components.AukSelectListItem
-import auk.dialer.vroot.view.components.MainNavigationBar
 import auk.dialer.vroot.view.components.aukSwitchColors
 import auk.dialer.vroot.view.components.AukExpressiveCard
 import auk.dialer.vroot.view.components.navigationTabIcon
@@ -65,14 +62,7 @@ fun BottomNavScreen(
     val sideMenu = prefs.getBoolean(PreferenceManager.KEY_SIDE_MENU, false)
     val iconOnly = prefs.getBoolean(PreferenceManager.KEY_ICON_ONLY_NAV, false)
     val defaultTab = prefs.getInt(PreferenceManager.KEY_DEFAULT_BOTTOM_NAV, PreferenceManager.TAB_RECENTS)
-    var previewTab by remember { mutableStateOf(defaultTab) }
-    var floating by remember {
-        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_FLOATING_BOTTOM_NAV, false))
-    }
-    val styleOptions = listOf(
-        stringResource(R.string.settings_bar_style_attached) to 0,
-        stringResource(R.string.settings_bottom_nav_style_floating) to 1
-    )
+    val floating = prefs.getBoolean(PreferenceManager.KEY_FLOATING_BOTTOM_NAV, false)
 
     fun persist(newOrder: List<Int>, newHidden: Set<Int>) {
         order = newOrder
@@ -110,41 +100,9 @@ fun BottomNavScreen(
                 )
             }
 
-            item {
-                AukExpressiveCard {
-                    AukSelectListItem(
-                        headline = stringResource(R.string.settings_bottom_nav_style),
-                        supporting = if (sideMenu) {
-                            stringResource(R.string.settings_bottom_nav_style_side_menu)
-                        } else {
-                            styleOptions[if (floating) 1 else 0].first
-                        },
-                        leadingIcon = Icons.Outlined.ViewStream,
-                        options = styleOptions,
-                        selectedValue = if (floating) 1 else 0,
-                        enabled = !sideMenu,
-                        onValueChange = {
-                            floating = it == 1
-                            prefs.setBoolean(PreferenceManager.KEY_FLOATING_BOTTOM_NAV, floating)
-                        }
-                    )
-                }
-            }
-
             if (!sideMenu) {
                 item {
-                    val selected = previewTab.takeIf { it in visibleTabs } ?: visibleTabs.first()
-                    AukExpressiveCard(title = stringResource(R.string.settings_bottom_nav_preview)) {
-                        MainNavigationBar(
-                            tabIds = visibleTabs,
-                            selectedTab = selected,
-                            iconOnly = iconOnly,
-                            floating = floating,
-                            onDialpadClick = if (floating && selected == PreferenceManager.TAB_RECENTS) ({}) else null,
-                            onTabSelected = { previewTab = it },
-                            windowInsets = WindowInsets(0)
-                        )
-                    }
+                    BottomNavigationPreview(visibleTabs, iconOnly, floating, defaultTab)
                 }
             }
 

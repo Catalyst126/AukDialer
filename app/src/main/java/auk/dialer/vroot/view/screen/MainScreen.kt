@@ -99,13 +99,12 @@ fun MainScreen(
     }
     val sideMenu = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_SIDE_MENU, false) }
     val sideMenuSwipe = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_SIDE_MENU_SWIPE, false) }
-    val floatingTop = remember(settingsState) {
-        prefs.getBoolean(PreferenceManager.KEY_FLOATING_TOP_BAR, false)
-    }
+    val topBarStyle = remember(settingsState) { prefs.getTopBarStyle() }
+    val compactTop = topBarStyle != PreferenceManager.TOP_BAR_ATTACHED
     val floatingBottom = !sideMenu && remember(settingsState) {
         prefs.getBoolean(PreferenceManager.KEY_FLOATING_BOTTOM_NAV, false)
     }
-    val animateChrome = (!floatingTop && !floatingBottom) || remember(settingsState) {
+    val animateChrome = (!compactTop && !floatingBottom) || remember(settingsState) {
         prefs.getInt(PreferenceManager.KEY_TRANSITION_STYLE, 0) != PreferenceManager.TRANSITION_STYLE_NONE
     }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -180,9 +179,9 @@ fun MainScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     val headerSearch = rememberHeaderSearchState()
-    val keepHeaderVisible = floatingTop && (headerSearch.expanded || isSelecting)
+    val keepHeaderVisible = compactTop && (headerSearch.expanded || isSelecting)
     // A short list may have nothing left to scroll up and restore the header after a tab change.
-    LaunchedEffect(pagerState.currentPage, floatingTop, keepHeaderVisible) {
+    LaunchedEffect(pagerState.currentPage, compactTop, keepHeaderVisible) {
         scrollBehavior.state.heightOffset = 0f
     }
 
@@ -217,19 +216,19 @@ fun MainScreen(
     }
 
     val drawerOpening = sideMenu && drawerState.targetValue == DrawerValue.Open
-    if (floatingTop || drawerOpening) AukPlainStatusBar()
-    if (drawerOpening) AukPlainNavigationBar()
+    if (compactTop || drawerOpening) AukPlainStatusBar()
+    if (floatingBottom || drawerOpening) AukPlainNavigationBar()
 
     val screen: @Composable () -> Unit = { AukScaffold(
-        modifier = if (floatingTop) {
-            // The floating header never paints behind the status bar, even when it scrolls away.
+        modifier = if (compactTop) {
+            // Compact headers keep the status bar clear, even when they scroll away.
             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
         } else {
             Modifier
         },
         scrollBehavior = scrollBehavior,
         collapsing = !keepHeaderVisible,
-        sampleStatusBar = !floatingTop,
+        sampleStatusBar = !compactTop,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             val selectionBar = when (currentTab) {
@@ -259,7 +258,7 @@ fun MainScreen(
                         search = headerSearch,
                         hasFilters = tabHasFilters,
                         onMenuClick = openMenu,
-                        floating = floatingTop,
+                        style = topBarStyle,
                         animate = animateChrome,
                         filterBar = when (currentTab) {
                             PreferenceManager.TAB_RECENTS -> recentsFilterBar
@@ -284,7 +283,7 @@ fun MainScreen(
                         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                     }
                 } else if (!floatingBottom || WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
-                    val showDialpad = floatingBottom && currentTab == PreferenceManager.TAB_RECENTS &&
+                    val showDialpad = floatingBottom && PreferenceManager.TAB_RECENTS in visibleTabs &&
                         !isSelecting && !headerSearch.expanded
                     BottomBar(
                         navController = navController,
@@ -294,7 +293,17 @@ fun MainScreen(
                         onPageSelected = selectPage,
                         floating = floatingBottom,
                         onDialpadClick = if (showDialpad) {
-                            { navigator.navigate(DialPadScreenDestination()) }
+                            {
+                                tabSwitch?.cancel()
+                                tabSwitchTarget = visibleTabs.indexOf(PreferenceManager.TAB_RECENTS)
+                                tabSwitch = scope.launch {
+                                    openDockDialpad(visibleTabs, { page ->
+                                        pagerState.scrollToPage(page)
+                                        shownTab = PreferenceManager.TAB_RECENTS
+                                        pagerAlpha.snapTo(1f)
+                                    }) { navigator.navigate(DialPadScreenDestination()) }
+                                }
+                            }
                         } else {
                             null
                         }
@@ -424,4 +433,15 @@ fun MainScreen(
     } else {
         screen()
     }
+}
+
+internal suspend fun openDockDialpad(
+    visibleTabs: List<Int>,
+    selectPage: suspend (Int) -> Unit,
+    openDialpad: () -> Unit
+) {
+    val recents = visibleTabs.indexOf(PreferenceManager.TAB_RECENTS)
+    if (recents < 0) return
+    selectPage(recents)
+    openDialpad()
 }

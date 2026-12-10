@@ -51,6 +51,7 @@ import auk.dialer.vroot.view.theme.accentColorFromSeed
 import auk.dialer.vroot.view.theme.KEY_CUSTOM_PRIMARY_COLOR
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
+import com.ramcosta.composedestinations.generated.destinations.NavigationStylesScreenDestination
 import com.ramcosta.composedestinations.generated.destinations.BottomNavScreenDestination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
@@ -86,9 +87,6 @@ fun InterfaceScreen(
     var plainBars by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_PLAIN_BARS, false)) }
     var defaultBottomBar by remember { mutableStateOf(prefs.getInt(PreferenceManager.KEY_DEFAULT_BOTTOM_NAV, PreferenceManager.TAB_RECENTS)) }
     var mergeFavorites by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_MERGE_FAVORITES_RECENTS, true)) }
-    var floatingTopBar by remember {
-        mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_FLOATING_TOP_BAR, false))
-    }
     var iconOnlyNav by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_ICON_ONLY_NAV, false)) }
     var sideMenu by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_SIDE_MENU, false)) }
     var sideMenuSwipe by remember { mutableStateOf(prefs.getBoolean(PreferenceManager.KEY_SIDE_MENU_SWIPE, false)) }
@@ -182,10 +180,6 @@ fun InterfaceScreen(
         stringResource(R.string.settings_interface_transition_zoom) to 1,
         stringResource(R.string.settings_interface_transition_fade) to 2,
         stringResource(R.string.settings_interface_transition_none) to PreferenceManager.TRANSITION_STYLE_NONE
-    )
-    val topBarOptions = listOf(
-        stringResource(R.string.settings_bar_style_attached) to 0,
-        stringResource(R.string.settings_top_bar_style_floating) to 1
     )
     val bottomBarOptions = listOf(
         stringResource(R.string.nav_recents) to PreferenceManager.TAB_RECENTS,
@@ -389,17 +383,11 @@ fun InterfaceScreen(
 
                 item {
                     AukExpressiveCard(title = stringResource(R.string.settings_group_navigation)) {
-                        AukSelectListItem(
-                            headline = stringResource(R.string.settings_top_bar_style),
-                            supporting = topBarOptions[if (floatingTopBar) 1 else 0].first,
+                        AukListItem(
+                            headline = stringResource(R.string.settings_navigation_styles),
+                            supporting = stringResource(R.string.settings_navigation_styles_summary),
                             leadingIcon = Icons.Outlined.ViewAgenda,
-                            options = topBarOptions,
-                            selectedValue = if (floatingTopBar) 1 else 0,
-                            onValueChange = {
-                                floatingTopBar = it == 1
-                                prefs.setBoolean(PreferenceManager.KEY_FLOATING_TOP_BAR, floatingTopBar)
-                            },
-                            preview = { HeaderStylePreview(floating = it == 1) }
+                            onClick = { navigator.navigate(NavigationStylesScreenDestination) }
                         )
                         AukDivider(Modifier.padding(horizontal = 16.dp))
                         AukSwitchListItem(

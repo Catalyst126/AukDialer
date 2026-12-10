@@ -78,16 +78,17 @@ fun TopBar(
     search: HeaderSearchState,
     hasFilters: Boolean = true,
     onMenuClick: (() -> Unit)? = null,
-    floating: Boolean = false,
+    style: Int = PreferenceManager.TOP_BAR_ATTACHED,
     animate: Boolean = true,
     filterBar: (@Composable () -> Unit)? = null
 ) {
     val prefs = koinInject<PreferenceManager>()
     val filtersVisible by prefs.showHeaderFilters.collectAsState()
     val showFilters = hasFilters && filtersVisible && !search.expanded
-    val actionSize = if (floating) 48.dp else TopBarActionButtonSize
-    val rowPadding = if (floating) {
-        PaddingValues(start = 12.dp, end = 8.dp, top = 4.dp, bottom = if (showFilters) 0.dp else 4.dp)
+    val compact = style != PreferenceManager.TOP_BAR_ATTACHED
+    val actionSize = if (compact) 48.dp else TopBarActionButtonSize
+    val rowPadding = if (compact) {
+        PaddingValues(start = 12.dp, end = 8.dp, top = 0.dp, bottom = 0.dp)
     } else {
         PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (showFilters) 4.dp else 12.dp)
     }
@@ -105,12 +106,12 @@ fun TopBar(
     }
     val actions: @Composable () -> Unit = {
         Box {
-            if (!floating || !search.expanded) Row(
+            if (!compact || !search.expanded) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(rowPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (floating) 4.dp else 8.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
             ) {
                 // With the side menu, the button that opens it.
                 onMenuClick?.let {
@@ -123,7 +124,7 @@ fun TopBar(
                 }
                 AukTopBarTitle(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
 
@@ -142,12 +143,12 @@ fun TopBar(
                         modifier = Modifier.size(actionSize),
                         shape = CircleShape,
                         color = when {
-                            filtersVisible && floating -> MaterialTheme.colorScheme.secondaryContainer
+                            filtersVisible && compact -> MaterialTheme.colorScheme.secondaryContainer
                             filtersVisible -> MaterialTheme.colorScheme.primary
                             else -> LocalHeaderColor.current
                         },
                         contentColor = when {
-                            filtersVisible && floating -> MaterialTheme.colorScheme.onSecondaryContainer
+                            filtersVisible && compact -> MaterialTheme.colorScheme.onSecondaryContainer
                             filtersVisible -> MaterialTheme.colorScheme.onPrimary
                             else -> LocalOnHeaderColor.current
                         }
@@ -186,13 +187,24 @@ fun TopBar(
                     shrinkTowards = Alignment.End
                 ) else ExitTransition.None
             ) {
-                HeaderSearchField(search = search, padding = rowPadding, actionSize = actionSize, floating = floating)
+                HeaderSearchField(search = search, padding = rowPadding, actionSize = actionSize, compact = compact)
             }
         }
     }
-    if (floating) {
+    if (style == PreferenceManager.TOP_BAR_FLOATING) {
         FloatingHeaderSurface(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 4.dp)
+        ) {
+            Column {
+                actions()
+                filters()
+            }
+        }
+    } else if (compact) {
+        CompositionLocalProvider(
+            LocalHeaderColor provides MaterialTheme.colorScheme.background,
+            LocalOnHeaderColor provides MaterialTheme.colorScheme.onBackground,
+            LocalPlainBars provides true
         ) {
             Column {
                 actions()
@@ -213,7 +225,7 @@ internal fun FloatingHeaderSurface(modifier: Modifier = Modifier, content: @Comp
     val containerColor = if (LocalPlainBars.current) scheme.surfaceContainerLow else scheme.surfaceContainer
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = MaterialTheme.shapes.large,
         color = containerColor,
         contentColor = scheme.onSurface
     ) {
@@ -256,7 +268,7 @@ private fun HeaderSearchField(
     search: HeaderSearchState,
     padding: PaddingValues,
     actionSize: Dp,
-    floating: Boolean
+    compact: Boolean
 ) {
     val onHeader = LocalOnHeaderColor.current
     val focusRequester = remember { FocusRequester() }
@@ -299,7 +311,7 @@ private fun HeaderSearchField(
                         Text(
                             text = stringResource(R.string.search_contacts_placeholder),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = if (floating) MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (compact) MaterialTheme.colorScheme.onSurfaceVariant
                                 else onHeader.copy(alpha = 0.7f),
                             maxLines = 1
                         )

@@ -496,6 +496,9 @@
         <item quantity="one">%1$d privater Kontakt</item>
         <item quantity="other">%1$d private Kontakte</item>
     </plurals>
+    <string name="settings_navigation_styles">Stile</string>
+    <string name="settings_navigation_styles_summary">Stile für die obere Leiste und die untere Navigation</string>
+    <string name="settings_top_bar_style_minimal">Minimal</string>
     <string name="settings_top_bar_style">Stil der oberen Leiste</string>
     <string name="settings_bar_style_attached">Angedockt</string>
     <string name="settings_top_bar_style_floating">Schwebend</string>
