@@ -234,7 +234,7 @@ internal fun BottomNavigationPreview(visibleTabs: List<Int>, iconOnly: Boolean, 
             iconOnly = iconOnly,
             floating = floating,
             onDialpadClick = if (floating && PreferenceManager.TAB_RECENTS in visibleTabs) {
-                { previewTab = PreferenceManager.TAB_RECENTS }
+                {}
             } else null,
             onTabSelected = { previewTab = it },
             windowInsets = WindowInsets(0)

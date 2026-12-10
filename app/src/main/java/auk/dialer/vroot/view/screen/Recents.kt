@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -420,7 +421,6 @@ fun CallLogFullContent(
                 }.thenBy { it.name })
             }
         }
-        var isEditingFavorites by remember { mutableStateOf(false) }
         var isFavoritesCollapsed by remember(settingsState) {
             mutableStateOf(prefs.getBoolean(auk.dialer.vroot.controller.util.PreferenceManager.KEY_RECENTS_FAVORITES_COLLAPSED, false))
         }
@@ -449,8 +449,8 @@ fun CallLogFullContent(
         val isLoading by viewModel.isLoading.collectAsState()
         val selectedFilter by viewModel.selectedFilter.collectAsState()
         // Nothing left to edit once the last favorite goes: the next one added must not arrive wiggling.
-        LaunchedEffect(selectedFilter, mergeFavorites, favorites.isEmpty()) {
-            isEditingFavorites = false
+        var isEditingFavorites by rememberSaveable(selectedFilter, mergeFavorites, favorites.isEmpty()) {
+            mutableStateOf(false)
         }
         // Another filter is another list, read from its top: kept where the last one was scrolled to,
         // its first calls would sit hidden above the screen.

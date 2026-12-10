@@ -295,14 +295,8 @@ fun MainScreen(
                         onDialpadClick = if (showDialpad) {
                             {
                                 tabSwitch?.cancel()
-                                tabSwitchTarget = visibleTabs.indexOf(PreferenceManager.TAB_RECENTS)
-                                tabSwitch = scope.launch {
-                                    openDockDialpad(visibleTabs, { page ->
-                                        pagerState.scrollToPage(page)
-                                        shownTab = PreferenceManager.TAB_RECENTS
-                                        pagerAlpha.snapTo(1f)
-                                    }) { navigator.navigate(DialPadScreenDestination()) }
-                                }
+                                shownTab = visibleTabs.getOrNull(pagerState.currentPage)
+                                navigator.navigate(DialPadScreenDestination())
                             }
                         } else {
                             null
@@ -433,15 +427,4 @@ fun MainScreen(
     } else {
         screen()
     }
-}
-
-internal suspend fun openDockDialpad(
-    visibleTabs: List<Int>,
-    selectPage: suspend (Int) -> Unit,
-    openDialpad: () -> Unit
-) {
-    val recents = visibleTabs.indexOf(PreferenceManager.TAB_RECENTS)
-    if (recents < 0) return
-    selectPage(recents)
-    openDialpad()
 }
