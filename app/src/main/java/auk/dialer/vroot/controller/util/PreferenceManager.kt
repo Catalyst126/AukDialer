@@ -317,6 +317,12 @@ class PreferenceManager(context: Context) : SharedPreferences.OnSharedPreference
         const val KEY_SEARCH_MATCH_MODE = "search_match_mode"
         const val KEY_QUICK_RESPONSE_ENABLED = "quick_response_enabled"
         const val KEY_INCOMING_CALL_UI_MODE = "incoming_call_ui_mode"
+        // Whether a SIM's badge on calls and voicemail has its name beside it.
+        const val KEY_SIM_SHOW_NAME = "sim_show_name"
+        private const val SIM_NAME_PREFIX = "sim_name_"
+
+        /** Where the name the user gives the SIM kept under [simKey] is stored. */
+        fun simNameKey(simKey: String) = SIM_NAME_PREFIX + simKey
         const val KEY_CALL_BACKGROUND_STYLE = "call_background_style"
 
         // What the call screen shows behind it when no image is set for the call.
@@ -349,6 +355,14 @@ class PreferenceManager(context: Context) : SharedPreferences.OnSharedPreference
         const val KEY_APP_ICON_COLOR = "app_icon_color"
         const val KEY_APPLY_COLOR_TO_ICON = "apply_color_to_icon"
         const val KEY_DEBUG_CALL_NUMBER = "debug_call_number"
+        const val KEY_DEBUG_CALL_PRESENTATION = "debug_call_presentation"
+        const val KEY_DEBUG_CALL_SIM = "debug_call_sim"
+        const val KEY_DEBUG_CALL_FORWARDING = "debug_call_forwarding"
+        const val KEY_DEBUG_CALL_FORWARDED_FROM = "debug_call_forwarded_from"
+        const val KEY_DEBUG_CALL_DELAY = "debug_call_delay"
+        const val KEY_DEBUG_CALL_HANG_UP = "debug_call_hang_up"
+        const val KEY_DEBUG_CALL_SECOND_AFTER = "debug_call_second_after"
+        const val KEY_DEBUG_CALL_SECOND_NUMBER = "debug_call_second_number"
 
         const val TAB_RECENTS = 0
         const val TAB_FAVORITES = 1

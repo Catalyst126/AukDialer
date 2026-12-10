@@ -26,10 +26,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -71,6 +74,9 @@ class VoicemailViewModel(
 ) : ViewModel() {
 
     private val _voicemails = MutableStateFlow<List<Voicemail>>(emptyList())
+    // The messages being deleted, kept off the list until that is done. Read and written on the main thread.
+    private val deleting = mutableSetOf<Long>()
+    private val deleteFailedMessage = context.getString(R.string.voicemail_delete_failed)
     val voicemails: StateFlow<List<Voicemail>> = _voicemails.asStateFlow()
 
     private val _isLoading = MutableStateFlow(true)
@@ -85,6 +91,10 @@ class VoicemailViewModel(
     /** One-shot user-facing message, consumed by the screen's snackbar. */
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+
+    // The message whose audio its app is downloading at our request, to play once it is down.
+    private val _downloadingId = MutableStateFlow<Long?>(null)
+    val downloadingId: StateFlow<Long?> = _downloadingId.asStateFlow()
 
     private val _audioUnavailable = MutableStateFlow(false)
     val audioUnavailable: StateFlow<Boolean> = _audioUnavailable.asStateFlow()
@@ -193,7 +203,8 @@ class VoicemailViewModel(
             PerfLog.timed("voicemails read") { voicemailRepo.getStatus() to voicemailRepo.getVoicemails() }
         }
         _status.value = status
-        _voicemails.value = rows
+        // A list read while messages are being deleted would bring them back for a moment.
+        _voicemails.value = rows.filterNot { it.id in deleting }
         _isLoading.value = false
     }
 
@@ -310,9 +321,39 @@ class VoicemailViewModel(
     }
 
     fun togglePlayback(voicemail: Voicemail) {
+        if (!voicemail.hasContent) {
+            downloadThenPlay(voicemail)
+            return
+        }
         player.toggle(voicemail.id, ContentUris.withAppendedId(VoicemailContract.Voicemails.CONTENT_URI, voicemail.id))
         if (!voicemail.isRead) {
             markAsRead(voicemail.id, true)
+        }
+    }
+
+    /**
+     * A message listed by another app, the phone's own visual voicemail most often, before its audio
+     * is down: that app downloads it when asked, then the row says it has its audio.
+     */
+    private fun downloadThenPlay(voicemail: Voicemail) {
+        if (_downloadingId.value != null) return
+        viewModelScope.launch {
+            val asked = withContext(Dispatchers.IO) { voicemailRepo.requestContent(voicemail) }
+            if (!asked) {
+                _message.value = appContext.getString(R.string.voicemail_audio_not_offered)
+                return@launch
+            }
+            _downloadingId.value = voicemail.id
+            val downloaded = withTimeoutOrNull(AUDIO_DOWNLOAD_TIMEOUT_MS) {
+                _voicemails.mapNotNull { rows -> rows.firstOrNull { it.id == voicemail.id && it.hasContent } }.first()
+            }
+            if (BuildConfig.DEBUG_TOOLS) Log.d("VvmPlayer", "audio download of ${voicemail.id}: arrived=${downloaded != null}")
+            _downloadingId.value = null
+            if (downloaded != null) {
+                togglePlayback(downloaded)
+            } else {
+                _message.value = appContext.getString(R.string.voicemail_audio_download_failed)
+            }
         }
     }
 
@@ -335,13 +376,22 @@ class VoicemailViewModel(
     }
 
     /** Deletes [ids], then reads the list again once. */
+    /**
+     * Takes the messages off the list at once, then deletes them: from the carrier's mailbox first,
+     * which goes over the network and can take many seconds. One that could not be deleted comes
+     * back, with a message saying so.
+     */
     fun delete(ids: Set<Long>) {
+        if (_playback.value.playingId in ids) {
+            player.release()
+        }
+        deleting += ids
+        _voicemails.update { rows -> rows.filterNot { it.id in ids } }
         viewModelScope.launch {
-            if (_playback.value.playingId in ids) {
-                player.release()
-            }
-            withContext(Dispatchers.IO) { ids.forEach { voicemailRepo.delete(it) } }
-            fetchVoicemails()
+            val failed = withContext(Dispatchers.IO) { ids.filter { voicemailRepo.delete(it).isFailure } }
+            deleting -= ids
+            if (failed.isNotEmpty()) _message.value = deleteFailedMessage
+            load()
         }
     }
 
@@ -370,3 +420,6 @@ private const val CARRIER_ACTIVATION_ANSWER_TIMEOUT_MS = 60_000L
 
 /** How long a carrier switching a mailbox on is waited for, once it said it would. */
 private const val ACTIVATION_TIMEOUT_MS = 10 * 60_000L
+
+// How long the app a message came from gets to download its audio, over a slow mobile connection.
+private const val AUDIO_DOWNLOAD_TIMEOUT_MS = 45_000L

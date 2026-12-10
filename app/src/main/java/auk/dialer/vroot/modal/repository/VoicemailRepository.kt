@@ -4,13 +4,14 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.provider.VoicemailContract
-import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.telephony.VisualVoicemailSmsFilterSettings
 import android.util.Log
+import auk.dialer.vroot.BuildConfig
 import auk.dialer.vroot.controller.util.isAlreadyDefaultDialer
 import auk.dialer.vroot.controller.vvm.ProvisioningState
+import auk.dialer.vroot.controller.vvm.VoicemailFetchRequest
 import auk.dialer.vroot.controller.vvm.VvmCarrierConfig
 import auk.dialer.vroot.controller.vvm.VvmCredentialsStore
 import auk.dialer.vroot.controller.vvm.VvmImapClient
@@ -91,7 +92,7 @@ class VoicemailRepository(
             // the selection outright; an unfiltered read beats no read at all.
             ?: queryVoicemails(null)
             ?: return emptyList()
-        return resolveContacts(withSimLabels(preferOwnCopies(items)))
+        return resolveContacts(preferOwnCopies(items))
     }
 
     /**
@@ -117,38 +118,6 @@ class VoicemailRepository(
             if (sameMessage != null) sameMessage += item else copiesOfEach += mutableListOf(item)
         }
         return copiesOfEach.map { copies -> copies.firstOrNull { it.sourcePackage == ours } ?: copies.first() }
-    }
-
-    /**
-     * Attaches the SIM display name to each row. The provider stores the phone
-     * account id, which is either the SIM's iccId or its subscription id
-     * depending on which app imported the message, so both are looked up.
-     */
-    private fun withSimLabels(items: List<Voicemail>): List<Voicemail> {
-        if (items.none { !it.phoneAccountId.isNullOrBlank() }) return items
-        val labels = simLabelsByAccountId()
-        if (labels.isEmpty()) return items
-        return items.map { item ->
-            val label = item.phoneAccountId?.let { labels[it] }
-            if (label == null) item else item.copy(simLabel = label)
-        }
-    }
-
-    private fun simLabelsByAccountId(): Map<String, String> {
-        return try {
-            val subs = activeSubscriptions() ?: return emptyMap()
-            buildMap {
-                for (sub in subs) {
-                    val label = sub.displayName?.toString()?.takeIf { it.isNotBlank() }
-                        ?: sub.carrierName?.toString()?.takeIf { it.isNotBlank() }
-                        ?: continue
-                    sub.iccId?.takeIf { it.isNotBlank() }?.let { put(it, label) }
-                    put(sub.subscriptionId.toString(), label)
-                }
-            }
-        } catch (_: Exception) {
-            emptyMap()
-        }
     }
 
     /** Returns null when the query itself failed, as opposed to an empty mailbox. */
@@ -222,6 +191,13 @@ class VoicemailRepository(
             }
             pushSeenFlagToServer(id, isRead)
         }
+    }
+
+    override fun requestContent(voicemail: Voicemail): Boolean {
+        val source = voicemail.sourcePackage ?: return false
+        val sent = VoicemailFetchRequest.send(context, voicemail.id, source)
+        if (BuildConfig.DEBUG_TOOLS) Log.d(LOG_TAG, "audio download asked of $source for ${voicemail.id}: sent=$sent")
+        return sent
     }
 
     override fun delete(id: Long): Result<Unit> {
@@ -355,14 +331,6 @@ class VoicemailRepository(
      */
     private fun buildSmsFilterSettings(prefix: String): VisualVoicemailSmsFilterSettings =
         VisualVoicemailSmsFilterSettings.Builder().setClientPrefix(prefix).build()
-
-    private fun activeSubscriptions(): List<SubscriptionInfo>? {
-        return try {
-            context.getSystemService(SubscriptionManager::class.java)?.activeSubscriptionInfoList
-        } catch (_: Exception) {
-            null
-        }
-    }
 
     private fun pushSeenFlagToServer(rowId: Long, isRead: Boolean) {
         val meta = loadOwnedRowMeta(rowId) ?: return

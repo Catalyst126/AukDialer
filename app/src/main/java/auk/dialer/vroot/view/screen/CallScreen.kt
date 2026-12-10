@@ -8,7 +8,6 @@ import android.net.Uri
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.telecom.Call
-import android.telecom.TelecomManager
 import android.telecom.CallAudioState
 import android.telecom.VideoProfile
 import android.util.Log
@@ -36,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.automirrored.outlined.PhoneForwarded
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,9 +54,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -66,7 +72,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.core.graphics.ColorUtils
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -74,6 +84,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import auk.dialer.vroot.BuildConfig
 import auk.dialer.vroot.R
+import auk.dialer.vroot.controller.util.SimBadges
+import auk.dialer.vroot.controller.util.hiddenCallerLabel
+import auk.dialer.vroot.view.components.FittedText
+import auk.dialer.vroot.view.components.SimBadgeWithName
 import auk.dialer.vroot.controller.util.PreferenceManager
 import auk.dialer.vroot.view.components.LocalPrivacyMask
 import coil.compose.AsyncImage
@@ -109,6 +123,8 @@ fun ExpressiveCallScreen(
     // Nothing may be able to send a text (no SMS app), and the call screen must not go down for it.
     // A task of its own: the call screen removes its task when the call ends, and would take the
     // message being written with it.
+    // A withheld, unknown or payphone caller has no number to text back.
+    val canMessageCaller = remember(call) { hiddenCallerLabel(context, call.details) == null }
     fun openMessageToCaller() {
         runCatching {
             context.startActivity(
@@ -152,7 +168,6 @@ fun ExpressiveCallScreen(
             Toast.makeText(context, microphoneDeniedText, Toast.LENGTH_LONG).show()
         }
     }
-    val telecomManager = remember { context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager }
     
     val allCalls by CallService.allCalls.collectAsState()
     val otherCall = remember(allCalls, call) {
@@ -160,26 +175,9 @@ fun ExpressiveCallScreen(
         allCalls.find { it != call && it.state != Call.STATE_DISCONNECTED }
     }
 
-    val accountHandle = call.details.accountHandle
-    val simLabelFallback = accountHandle?.let { stringResource(R.string.call_screen_sim_label, it.id) }
-    val simLabel = remember(accountHandle, simLabelFallback) {
-        if (accountHandle != null) {
-            val account = try {
-                telecomManager.getPhoneAccount(accountHandle)
-            } catch (e: Exception) {
-                null
-            }
-
-            val label = account?.label?.toString()
-            if (!label.isNullOrEmpty()) {
-                label
-            } else {
-                simLabelFallback
-            }
-        } else {
-            null
-        }
-    }
+    // Which SIM, on a phone with more than one.
+    val sim = remember(call) { SimBadges.forCall(context, preferenceManager, call.details) }
+    val showSimName = remember { preferenceManager.getBoolean(PreferenceManager.KEY_SIM_SHOW_NAME, false) }
     // A forwarded call says where it was forwarded from, by name when that number is a contact.
     val forwarding = CallService.forwarding.collectAsState().value[call]
     val forwardedNumber = forwarding?.from?.lastOrNull()
@@ -313,9 +311,11 @@ fun ExpressiveCallScreen(
             exit = fadeOut() + shrinkVertically()
         ) {
             otherCall?.let { oc ->
-                val unknownLabel = stringResource(R.string.label_unknown)
-                var ocName by remember(oc, unknownLabel) {
-                    mutableStateOf(oc.details.handle?.schemeSpecificPart?.let { privacy.number(it) } ?: unknownLabel)
+                var ocName by remember(oc, privacy) {
+                    mutableStateOf(
+                        hiddenCallerLabel(context, oc.details)
+                            ?: privacy.number(oc.details.handle?.schemeSpecificPart.orEmpty())
+                    )
                 }
                 LaunchedEffect(oc) {
                     val number = oc.details.handle?.schemeSpecificPart ?: ""
@@ -368,30 +368,44 @@ fun ExpressiveCallScreen(
                             Icon(
                                 if (ocIsHeld) Icons.Default.PauseCircle else Icons.Default.Call,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = readableOn(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceVariant),
                                 modifier = Modifier.size(24.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text(
+                                // The swap button leaves little room: a name goes on a second line, then
+                                // ends in an ellipsis; a number, which does not break well, shrinks to be
+                                // read whole.
+                                val isNumber = ocName.all { it.isDigit() || it in "+()-.*# " }
+                                FittedText(
                                     text = ocName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    style = MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                                    minFontSize = OtherCallNameMinFontSize,
+                                    maxLines = if (isNumber) 1 else 2,
+                                    wholeText = isNumber
                                 )
                                 Text(
                                     text = ocStatus,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = readableOn(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceVariant)
                                 )
                             }
                         }
                         // Tapping the card swaps too, but a button says so.
                         if (canSwap) {
-                            FilledTonalButton(onClick = swapToOtherCall) {
-                                Icon(Icons.Default.SwapCalls, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.call_swap))
+                            // Its label leaves the name too little room on a narrow screen or with
+                            // large text: the icon alone then.
+                            val roomForLabel = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale >= SwapLabelMinWidthDp
+                            if (roomForLabel) {
+                                FilledTonalButton(onClick = swapToOtherCall, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                                    Icon(Icons.Default.SwapCalls, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.call_swap))
+                                }
+                            } else {
+                                FilledTonalIconButton(onClick = swapToOtherCall) {
+                                    Icon(Icons.Default.SwapCalls, contentDescription = stringResource(R.string.call_swap))
+                                }
                             }
                         }
                         IconButton(onClick = { oc.disconnect() }) {
@@ -403,24 +417,84 @@ fun ExpressiveCallScreen(
         }
     }
 
-    val statusPill: @Composable () -> Unit = {
+    // The status bubble also says what the call is: forwarded, in the theme's colour (a round badge
+    // with an arrow ahead of the text, and the word after the status), and which SIM, at its end.
+    // With the keypad open there is no room for either.
+    val statusPill: @Composable (Boolean) -> Unit = { showDetails ->
+        val forwarded = forwardedText.takeIf { showDetails }
+        val pillSim = sim.takeIf { showDetails }
+        val textColor = when (callState) {
+            Call.STATE_ACTIVE -> MaterialTheme.colorScheme.onPrimaryContainer
+            Call.STATE_HOLDING -> MaterialTheme.callColors.onHoldContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        // On the filled bubbles the theme's colour would melt into them.
+        val forwardedColor = if (callState == Call.STATE_RINGING || callState == Call.STATE_DIALING) {
+            readableOn(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceContainerHighest)
+        } else {
+            textColor
+        }
         Surface(
             color = when (callState) {
                 Call.STATE_ACTIVE -> MaterialTheme.colorScheme.primaryContainer
                 Call.STATE_HOLDING -> MaterialTheme.callColors.holdContainer
                 else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
             },
-            shape = CircleShape
+            // Round ends on one line; on several, round corners that keep clear of the text.
+            shape = RoundedCornerShape(StatusPillCorner)
         ) {
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.titleSmallEmphasized,
-                color = when (callState) {
-                    Call.STATE_ACTIVE -> MaterialTheme.colorScheme.onPrimaryContainer
-                    Call.STATE_HOLDING -> MaterialTheme.callColors.onHoldContainer
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+            StatusPillContent(
+                modifier = Modifier.padding(
+                    start = if (forwarded != null) 4.dp else 18.dp,
+                    end = 18.dp,
+                    top = if (forwarded != null) 4.dp else 8.dp,
+                    bottom = if (forwarded != null) 4.dp else 8.dp
+                ),
+                status = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (forwarded != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.PhoneForwarded,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(
+                            text = buildAnnotatedString {
+                                append(statusText)
+                                if (forwarded != null) {
+                                    if (statusText.isNotEmpty()) append(" · ")
+                                    withStyle(SpanStyle(color = forwardedColor, fontWeight = FontWeight.ExtraBold)) {
+                                        append(forwarded)
+                                    }
+                                }
+                            },
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = textColor,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 },
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                sim = pillSim?.let {
+                    {
+                        SimBadgeWithName(
+                            sim = it,
+                            showName = showSimName,
+                            textStyle = MaterialTheme.typography.labelLarge,
+                            height = 20.dp,
+                            textColor = textColor
+                        )
+                    }
+                }
             )
         }
     }
@@ -434,13 +508,12 @@ fun ExpressiveCallScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
+                FittedText(
                     text = shownName,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center),
+                    minFontSize = MaterialTheme.typography.labelLarge.fontSize,
+                    maxLines = 2,
+                    preferredLines = 1,
                     modifier = if (BuildConfig.DEBUG_TOOLS) {
                         Modifier.onGloballyPositioned {
                             Log.d("AukCallDebug", "compactNameText: y=${it.positionInRoot().y} height=${it.size.height}")
@@ -448,87 +521,86 @@ fun ExpressiveCallScreen(
                     } else Modifier
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                statusPill()
+                statusPill(false)
             }
         } else {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                AnimatedVisibility(
-                    visible = showCallScreenAvatar,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (callState == Call.STATE_RINGING || callState == Call.STATE_DIALING) {
-                            PulsingAvatar(shownPhoto, isLandscape)
-                        } else {
-                            HeroAvatar(shownPhoto, isLandscape)
-                        }
-                        Spacer(modifier = Modifier.height(if (isLandscape) 12.dp else 20.dp))
-                    }
-                }
-
-                Text(
-                    text = shownName,
-                    style = if (isLandscape) MaterialTheme.typography.headlineMediumEmphasized else MaterialTheme.typography.displaySmallEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                if (!company.isNullOrBlank()) {
-                    ContactCompany(
-                        company = company,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
-                }
-
-                if (phoneNumber.isNotEmpty() && phoneNumber != contactName) {
-                    Text(
-                        text = shownNumber,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                statusPill()
-
-                if (isRecording) {
-                    Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            // The avatar gives up room, down to a smaller size, before the details run into the
+            // buttons below: a forwarded call and a SIM make them taller.
+            HeroFittingAvatar(
+                fullAvatarSize = heroAvatarSize(isLandscape),
+                avatar = {
+                    AnimatedVisibility(
+                        visible = showCallScreenAvatar,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
                     ) {
-                        Icon(
-                            Icons.Default.FiberManualRecord,
-                            contentDescription = null,
-                            tint = MaterialTheme.callColors.decline,
-                            modifier = Modifier.size(12.dp)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (callState == Call.STATE_RINGING || callState == Call.STATE_DIALING) {
+                                PulsingAvatar(shownPhoto, isLandscape)
+                            } else {
+                                HeroAvatar(shownPhoto, isLandscape)
+                            }
+                            Spacer(modifier = Modifier.height(if (isLandscape) 12.dp else 20.dp))
+                        }
+                    }
+                },
+                details = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // A long name shrinks to be read whole before it is cut.
+                        val nameStyle = if (isLandscape) MaterialTheme.typography.headlineMediumEmphasized else MaterialTheme.typography.displaySmallEmphasized
+                        FittedText(
+                            text = shownName,
+                            style = nameStyle.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center),
+                            minFontSize = MaterialTheme.typography.headlineSmall.fontSize,
+                            maxLines = 3,
+                            preferredLines = 2
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.call_recording_in_progress),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.callColors.decline
-                        )
+
+                        if (!company.isNullOrBlank()) {
+                            ContactCompany(
+                                company = company,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+
+                        if (phoneNumber.isNotEmpty() && phoneNumber != contactName) {
+                            Text(
+                                text = shownNumber,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        statusPill(true)
+
+                        if (isRecording) {
+                            Row(
+                                modifier = Modifier.padding(top = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.FiberManualRecord,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.callColors.decline,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.call_recording_in_progress),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.callColors.decline
+                                )
+                            }
+                        }
                     }
                 }
-
-                if (simLabel != null) {
-                    CallInfoPill(simLabel)
-                }
-                if (forwardedText != null) {
-                    CallInfoPill(forwardedText)
-                }
-            }
+            )
         }
     }
 
@@ -572,6 +644,7 @@ fun ExpressiveCallScreen(
                     if (callState == Call.STATE_HOLDING) call.unhold() else call.hold()
                 } catch (e: Exception) {}
             },
+            canMessage = canMessageCaller,
             onMessage = { openMessageToCaller() },
             onToggleRecording = {
                 when {
@@ -620,7 +693,7 @@ fun ExpressiveCallScreen(
                 )
             } else {
                 // The iOS style carries its own message button.
-                if (useCustomUI != 2) {
+                if (useCustomUI != 2 && canMessageCaller) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -648,10 +721,14 @@ fun ExpressiveCallScreen(
                     2 -> IPhoneSwipeToAnswer(
                         onAnswer = { try { call.answer(VideoProfile.STATE_AUDIO_ONLY) } catch (e: Exception) {} },
                         onDecline = onDeclineCallAction,
-                        onMessage = {
-                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            onDeclineCallAction()
-                            openMessageToCaller()
+                        onMessage = if (canMessageCaller) {
+                            {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                onDeclineCallAction()
+                                openMessageToCaller()
+                            }
+                        } else {
+                            null
                         }
                     )
                     3 -> VerticalSwipeToAnswer(
@@ -739,8 +816,9 @@ fun ExpressiveCallScreen(
                     // the button grid leave it too little room; anchoring to the top when the keypad
                     // is open sends any overflow down into the keypad instead of behind the status bar.
                     verticalArrangement = if (showKeypad) Arrangement.Top else Arrangement.Center,
-                    modifier = Modifier
-                        .weight(1f)
+                    // With the keypad open, the header takes only its own height, and the keypad
+                    // the rest, its keys sized to it.
+                    modifier = (if (showKeypad) Modifier else Modifier.weight(1f))
                         .then(
                             if (BuildConfig.DEBUG_TOOLS) {
                                 Modifier.onGloballyPositioned {
@@ -753,7 +831,7 @@ fun ExpressiveCallScreen(
                 }
 
                 if (showKeypad && !callHasEnded) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
                         keypadSection(shortScreen)
                     }
                 }
@@ -875,8 +953,12 @@ fun FloatingParticles() {
 private fun isShortCallScreen(configuration: Configuration): Boolean =
     configuration.screenHeightDp / configuration.fontScale < 720f
 
+/** The size [HeroFittingAvatar] gives the avatar, where it had to be smaller than the full one. */
+private val LocalHeroAvatarSize = compositionLocalOf<Dp?> { null }
+
 @Composable
 private fun heroAvatarSize(isLandscape: Boolean): Dp {
+    LocalHeroAvatarSize.current?.let { return it }
     val configuration = LocalConfiguration.current
     val share = if (isShortCallScreen(configuration)) 0.15f else 0.22f
     return if (isLandscape) 120.dp
@@ -921,6 +1003,22 @@ fun formatDuration(seconds: Long): String {
     val m = seconds / 60
     val s = seconds % 60
     return String.format(Locale.getDefault(), "%02d:%02d", m, s)
+}
+
+/**
+ * [color], brought towards the text colour of [background] until it reads on it: a theme colour made
+ * to fill buttons can be too dark on a dark surface, or too light on a light one.
+ */
+private fun readableOn(color: Color, background: Color, minContrast: Double = 4.5): Color {
+    val bg = background.copy(alpha = 1f)
+    val towards = if (bg.luminance() < 0.5f) Color.White else Color.Black
+    var step = 0
+    var candidate = color
+    while (step < 10 && ColorUtils.calculateContrast(candidate.toArgb(), bg.toArgb()) < minContrast) {
+        step++
+        candidate = lerp(color, towards, step / 10f)
+    }
+    return candidate
 }
 
 /**
@@ -1280,7 +1378,7 @@ fun VerticalSwipeToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit) {
 }
 
 @Composable
-fun IPhoneSwipeToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit, onMessage: () -> Unit) {
+fun IPhoneSwipeToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit, onMessage: (() -> Unit)?) {
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     
@@ -1346,29 +1444,31 @@ fun IPhoneSwipeToAnswer(onAnswer: () -> Unit, onDecline: () -> Unit, onMessage: 
                 )
             }
 
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IconButton(
-                    onClick = onMessage,
-                    modifier = Modifier
-                        .size(if (isLandscape) 48.dp else 60.dp)
-                        .background(
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.15f else 0.1f),
-                            CircleShape
+            if (onMessage != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(
+                        onClick = onMessage,
+                        modifier = Modifier
+                            .size(if (isLandscape) 48.dp else 60.dp)
+                            .background(
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.15f else 0.1f),
+                                CircleShape
+                            )
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Message,
+                            contentDescription = stringResource(R.string.action_message),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(24.dp)
                         )
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Message,
-                        contentDescription = stringResource(R.string.action_message),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
+                    }
+                    Text(
+                        stringResource(R.string.action_message),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                Text(
-                    stringResource(R.string.action_message),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(top = 4.dp)
-                )
             }
         }
 
@@ -1595,18 +1695,126 @@ fun IncomingCallButtons(onAnswer: () -> Unit, onDecline: () -> Unit) {
     }
 }
 
+private val OtherCallNameMinFontSize = 10.sp
+private const val SwapLabelMinWidthDp = 340f
+private val MinHeroAvatarSize = 56.dp
+// What the details keep clear of the buttons under them.
+private val HeroBottomClearance = 20.dp
+
+/**
+ * The avatar above [details], at [fullAvatarSize] while both fit in the height given, smaller (down to
+ * a minimum) when they would not, and left out when even that does not fit, so that what is under
+ * the details is never run into.
+ */
 @Composable
-private fun CallInfoPill(text: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.padding(top = 8.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-        )
+private fun HeroFittingAvatar(
+    fullAvatarSize: Dp,
+    avatar: @Composable () -> Unit,
+    details: @Composable () -> Unit
+) {
+    SubcomposeLayout { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        val detailsPlaceables = subcompose("details", details).map { it.measure(loose) }
+        val detailsHeight = detailsPlaceables.sumOf { it.height }
+        // The avatar is followed by its own spacing, 20.dp at most, and the details keep a little
+        // clear of what is under them.
+        val room = constraints.maxHeight - detailsHeight - 20.dp.roundToPx() - HeroBottomClearance.roundToPx()
+        val avatarSize = if (constraints.maxHeight == Constraints.Infinity) {
+            fullAvatarSize
+        } else {
+            room.toDp().coerceIn(MinHeroAvatarSize, fullAvatarSize)
+        }
+        fun measureAvatar(key: String, size: Dp) = subcompose(key) {
+            CompositionLocalProvider(LocalHeroAvatarSize provides size, content = avatar)
+        }.map { it.measure(loose) }
+        var avatarPlaceables = measureAvatar("avatar", avatarSize)
+        if (constraints.maxHeight != Constraints.Infinity) {
+            // The avatar takes a little more than its size (the rings around it while it rings, its
+            // spacing), in a part that grows with it and a part that does not: measured at two sizes,
+            // the size that fills the room exactly follows.
+            val target = constraints.maxHeight - detailsHeight - HeroBottomClearance.roundToPx()
+            val slot = avatarPlaceables.sumOf { it.height }
+            if (slot > target) {
+                val smallest = measureAvatar("avatarSmallest", MinHeroAvatarSize)
+                val smallestSlot = smallest.sumOf { it.height }
+                avatarPlaceables = when {
+                    // Even at its smallest it would run the details into the buttons: it gives way.
+                    smallestSlot > target -> emptyList()
+                    slot == smallestSlot || avatarSize <= MinHeroAvatarSize -> smallest
+                    else -> {
+                        val fitting = MinHeroAvatarSize + (avatarSize - MinHeroAvatarSize) *
+                            ((target - smallestSlot).toFloat() / (slot - smallestSlot))
+                        measureAvatar("avatarFitting", fitting.coerceIn(MinHeroAvatarSize, avatarSize))
+                    }
+                }
+            }
+        }
+        val avatarHeight = avatarPlaceables.sumOf { it.height }
+        val width = (avatarPlaceables + detailsPlaceables).maxOf { it.width }
+        // The clearance is part of the height, under the details: centred in its room, the block
+        // would otherwise split it between above and below.
+        val height = if (constraints.maxHeight == Constraints.Infinity) {
+            avatarHeight + detailsHeight
+        } else {
+            (avatarHeight + detailsHeight + HeroBottomClearance.roundToPx()).coerceAtMost(constraints.maxHeight)
+        }
+        layout(width, height) {
+            var y = 0
+            (avatarPlaceables + detailsPlaceables).forEach {
+                it.placeRelative((width - it.width) / 2, y)
+                y += it.height
+            }
+        }
+    }
+}
+
+private val StatusPillSimGap = 12.dp
+private val StatusPillCorner = 20.dp
+private val StatusPillLineGap = 6.dp
+
+/**
+ * The status bubble's content: [status], with [sim] at its end when that does not make the status
+ * take more lines, else under it, so that neither is squeezed into the other's room.
+ */
+@Composable
+private fun StatusPillContent(
+    status: @Composable () -> Unit,
+    sim: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    Layout(
+        content = {
+            status()
+            sim?.invoke()
+        },
+        modifier = modifier
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val simPlaceable = measurables.getOrNull(1)?.measure(loose)
+        val gap = StatusPillSimGap.roundToPx()
+        // Beside the status when that costs it no extra line, else under it.
+        val besides = simPlaceable == null || run {
+            val narrower = constraints.maxWidth - simPlaceable.width - gap
+            narrower > 0 && measurables[0].maxIntrinsicHeight(narrower) <= measurables[0].maxIntrinsicHeight(constraints.maxWidth)
+        }
+        if (besides) {
+            val statusPlaceable = measurables[0].measure(
+                loose.copy(maxWidth = constraints.maxWidth - (simPlaceable?.let { it.width + gap } ?: 0))
+            )
+            val width = statusPlaceable.width + (simPlaceable?.let { it.width + gap } ?: 0)
+            val height = maxOf(statusPlaceable.height, simPlaceable?.height ?: 0)
+            layout(width, height) {
+                statusPlaceable.placeRelative(0, (height - statusPlaceable.height) / 2)
+                simPlaceable?.placeRelative(statusPlaceable.width + gap, (height - simPlaceable.height) / 2)
+            }
+        } else {
+            val statusPlaceable = measurables[0].measure(loose)
+            val lineGap = StatusPillLineGap.roundToPx()
+            val width = maxOf(statusPlaceable.width, simPlaceable!!.width)
+            layout(width, statusPlaceable.height + lineGap + simPlaceable.height) {
+                statusPlaceable.placeRelative((width - statusPlaceable.width) / 2, 0)
+                simPlaceable.placeRelative((width - simPlaceable.width) / 2, statusPlaceable.height + lineGap)
+            }
+        }
     }
 }

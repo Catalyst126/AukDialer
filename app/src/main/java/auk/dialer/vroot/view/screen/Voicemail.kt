@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MarkEmailUnread
@@ -34,6 +35,10 @@ import auk.dialer.vroot.controller.util.groupedByDay
 import auk.dialer.vroot.controller.util.formatDuration
 import auk.dialer.vroot.controller.util.formatTime
 import auk.dialer.vroot.controller.util.getDefaultDialerIntent
+import auk.dialer.vroot.controller.util.makeCall
+import auk.dialer.vroot.controller.util.SimBadges
+import auk.dialer.vroot.modal.data.SimBadge
+import auk.dialer.vroot.view.components.SimBadgeWithName
 import auk.dialer.vroot.debug.VoicemailDebugMenu
 import auk.dialer.vroot.modal.data.Voicemail
 import auk.dialer.vroot.modal.data.VoicemailStatus
@@ -51,6 +56,7 @@ import auk.dialer.vroot.view.components.TopBar
 import auk.dialer.vroot.view.components.rememberHeaderSearchState
 import auk.dialer.vroot.view.components.navigationTabLabel
 import auk.dialer.vroot.controller.util.PreferenceManager
+import org.koin.compose.koinInject
 import auk.dialer.vroot.view.screen.transitions.NoTransitions
 import auk.dialer.vroot.view.theme.aukExceptBottom
 import com.ramcosta.composedestinations.annotation.Destination
@@ -90,9 +96,15 @@ fun VoicemailScreenContent(
     val message by viewModel.message.collectAsState()
     val audioUnavailable by viewModel.audioUnavailable.collectAsState()
     val isSpeakerOn by viewModel.isSpeakerOn.collectAsState()
+    val downloadingId by viewModel.downloadingId.collectAsState()
     val status by viewModel.status.collectAsState()
     val syncFailed by viewModel.syncFailed.collectAsState()
     val syncFoundNothing by viewModel.syncFoundNothing.collectAsState()
+    // The SIM each message came on, on a phone with more than one, as the settings name it.
+    val prefs = koinInject<PreferenceManager>()
+    val settingsState by prefs.settingsChanged.collectAsState()
+    val sims = remember(settingsState) { SimBadges.byAccountId(context, prefs) }
+    val showSimName = remember(settingsState) { prefs.getBoolean(PreferenceManager.KEY_SIM_SHOW_NAME, false) }
 
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
     val isSelecting = selectedIds.isNotEmpty()
@@ -290,6 +302,9 @@ fun VoicemailScreenContent(
                                             ) {
                                                 VoicemailRow(
                                                     voicemail = voicemail,
+                                                    sim = voicemail.phoneAccountId?.let { sims[it] },
+                                                    showSimName = showSimName,
+                                                    isDownloading = downloadingId == voicemail.id,
                                                     isCurrent = playingId == voicemail.id,
                                                     isPlaying = playerIsPlaying && playingId == voicemail.id,
                                                     positionMs = playingPositionMs,
@@ -328,6 +343,9 @@ fun VoicemailScreenContent(
 @Composable
 private fun VoicemailRow(
     voicemail: Voicemail,
+    sim: SimBadge?,
+    showSimName: Boolean,
+    isDownloading: Boolean,
     isCurrent: Boolean,
     isPlaying: Boolean,
     positionMs: () -> Int,
@@ -356,7 +374,9 @@ private fun VoicemailRow(
             photoUri = voicemail.photoUri,
             avatarIcon = if (voicemail.contactName == null) Icons.Outlined.Voicemail else null,
             emphasized = !voicemail.isRead,
-            canPlay = voicemail.hasContent,
+            // Another app's message without its audio yet can be asked to download it.
+            canPlay = voicemail.hasContent || !voicemail.isOwnedBy(context.packageName),
+            isLoading = isDownloading,
             isCurrent = isCurrent,
             isPlaying = isPlaying,
             positionMs = positionMs,
@@ -365,7 +385,15 @@ private fun VoicemailRow(
             onToggle = onToggle,
             onSeek = onSeek,
             onToggleSpeaker = onToggleSpeaker,
-            actions = listOf(
+            actions = listOfNotNull(
+                // A hidden caller leaves no number to call back.
+                voicemail.number?.takeIf { it.isNotBlank() }?.let { number ->
+                    AudioRowAction(
+                        label = stringResource(R.string.notif_action_call_back),
+                        icon = Icons.Outlined.Call,
+                        onClick = { makeCall(context, number) }
+                    )
+                },
                 AudioRowAction(
                     label = stringResource(
                         if (voicemail.isRead) R.string.voicemail_mark_unread else R.string.voicemail_mark_read
@@ -379,6 +407,16 @@ private fun VoicemailRow(
                     onClick = onDelete
                 )
             ),
+            subtitleEnd = sim?.let {
+                {
+                    SimBadgeWithName(
+                        sim = it,
+                        showName = showSimName,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
             selected = selected,
             selectionMode = selectionMode,
             onToggleSelection = onToggleSelection
@@ -387,17 +425,13 @@ private fun VoicemailRow(
 }
 
 /**
- * Mirrors the call log's supporting line: SIM, then time. The day is omitted
- * because the group this row sits in already carries it.
+ * When, and how long: the day is left out, as the group this row sits in already carries it. The
+ * SIM the message came on follows as a badge.
  */
 private fun buildRowSubtitle(
     context: android.content.Context,
     voicemail: Voicemail
 ): String = buildString {
-    if (voicemail.simLabel != null) {
-        append(voicemail.simLabel)
-        append(" • ")
-    }
     append(formatTime(context, voicemail.date))
     if (voicemail.durationSeconds > 0) {
         append("  ·  ")

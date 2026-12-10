@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Téléphone</string>
+    <string name="trial_badge">TEST</string>
     <!-- Shared actions / generic labels reused across multiple screens -->
     <string name="action_cancel">Annuler</string>
     <string name="action_confirm">Confirmer</string>
@@ -272,7 +273,7 @@
     <string name="contact_selection_more_numbers">%1$s (+%2$d autres)</string>
     <!-- Call screen -->
     <string name="call_screen_sim_label">SIM %1$s</string>
-    <string name="call_forwarded">Appel transféré</string>
+    <string name="call_forwarded">Transféré</string>
     <string name="call_forwarded_from">Transféré depuis %1$s</string>
     <string name="call_status_ended">Appel terminé</string>
     <string name="call_status_on_hold">En attente</string>
@@ -331,6 +332,31 @@
     <string name="settings_about_supporting">Version, auteur et code source</string>
     <string name="settings_debug_simulate_call_number_label">Numéro ou texte de l’appelant</string>
     <string name="settings_debug_simulate_call_number_placeholder">0600000000</string>
+    <string name="debug_only_badge">DEBUG</string>
+    <string name="settings_debug_section">Seulement dans les versions debug et test</string>
+    <string name="settings_sim_test_rename_supporting">SIM de test %1$s · touchez pour renommer</string>
+    <string name="settings_debug_call_seconds">%d s</string>
+    <string name="settings_debug_call_presentation">Affichage du numéro</string>
+    <string name="settings_debug_call_presentation_shown">Affiché</string>
+    <string name="settings_debug_call_presentation_hidden">Masqué</string>
+    <string name="settings_debug_call_presentation_unknown">Inconnu</string>
+    <string name="settings_debug_call_presentation_payphone">Cabine téléphonique</string>
+    <string name="settings_debug_call_sim">Carte SIM</string>
+    <string name="settings_debug_call_sim_line">Ligne de test, sans SIM</string>
+    <string name="settings_debug_call_sim_name_1">Perso</string>
+    <string name="settings_debug_call_sim_name_2">Pro</string>
+    <string name="settings_debug_call_forwarding">Appel transféré</string>
+    <string name="settings_debug_call_forwarding_none">Non</string>
+    <string name="settings_debug_call_forwarding_notice">Signalé, sans le numéro</string>
+    <string name="settings_debug_call_forwarding_number">Depuis un numéro</string>
+    <string name="settings_debug_call_forwarded_from">Transféré depuis</string>
+    <string name="settings_debug_call_delay">Sonne après</string>
+    <string name="settings_debug_call_delay_none">Tout de suite</string>
+    <string name="settings_debug_call_hang_up">L’appelant raccroche</string>
+    <string name="settings_debug_call_hang_up_never">Jamais</string>
+    <string name="settings_debug_call_second">Second appel après avoir répondu</string>
+    <string name="settings_debug_call_second_never">Aucun</string>
+    <string name="settings_debug_call_second_number">Numéro du second appelant</string>
     <string name="settings_debug_simulate_call_headline">Simuler un appel entrant</string>
     <string name="settings_debug_simulate_call_supporting">Teste l’écran d’appel sans passer un vrai appel (versions de test uniquement)</string>
     <!-- Settings > Interface -->
@@ -423,6 +449,13 @@
     <string name="settings_call_enabled">Activé</string>
     <string name="settings_call_disabled">Désactivé</string>
     <string name="settings_call_default_sim">SIM par défaut</string>
+    <string name="settings_sim_show_name">Afficher le nom des SIM</string>
+    <string name="settings_sim_show_name_supporting">À côté de l’icône de la SIM, pendant les appels et dans la messagerie</string>
+    <string name="settings_sim_rename_supporting">SIM %1$s · touchez pour renommer</string>
+    <string name="settings_sim_rename_title">Renommer la SIM %1$s</string>
+    <string name="settings_sim_rename_label">Nom</string>
+    <string name="settings_sim_rename_hint_android">Laissez vide pour reprendre le nom défini dans Android : %1$s</string>
+    <string name="settings_sim_rename_hint_none">Laissez vide pour afficher son numéro d’emplacement</string>
     <string name="settings_call_calling_accounts">Comptes d’appel</string>
     <string name="settings_call_calling_accounts_supporting">Configurer les paramètres opérateur (appel en attente, transfert, etc.)</string>
     <string name="settings_call_t9_dialing">Numérotation T9</string>
@@ -584,7 +617,11 @@
     <string name="voicemail_diagnostics_copied">Diagnostic copié</string>
     <string name="voicemail_status_open_settings">Réglages de messagerie vocale</string>
     <string name="voicemail_audio_unavailable">Cet enregistrement n’est plus disponible.</string>
+    <string name="voicemail_delete_failed">Impossible de supprimer le message vocal. Vérifiez votre connexion et réessayez.</string>
     <string name="voicemail_playback_failed">Ce message vocal n’a pas pu être lu.</string>
+    <string name="voicemail_audio_downloading">Téléchargement du message</string>
+    <string name="voicemail_audio_not_offered">Votre téléphone garde le son de ce message pour lui. Appelez votre messagerie pour l’écouter.</string>
+    <string name="voicemail_audio_download_failed">Le son du message n’est pas arrivé. Vérifiez vos données mobiles, ou appelez votre messagerie pour l’écouter.</string>
     <string name="voicemail_needs_default_dialer_title">Messagerie vocale visuelle indisponible</string>
     <string name="voicemail_needs_default_dialer_description">AukDialer doit être votre application de téléphone par défaut pour recevoir les messages vocaux de votre opérateur.</string>
     <string name="notif_channel_voicemail">Messagerie vocale</string>
