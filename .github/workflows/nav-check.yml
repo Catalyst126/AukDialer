@@ -1,0 +1,74 @@
+name: Navigation v2 trial
+on:
+  push:
+    branches: [ci/navigation-v2-checks]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: feature
+            source: c2067c6615fca3df6dd6943924b2fb8a005d38f2
+          - target: baseline
+            source: fb35449d46648a37a3cb194a545dc8bc9892b093
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+      - name: Check source and SDK
+        run: |
+          git rev-parse HEAD | tee source.txt
+          test "$(cat source.txt)" = "${{ matrix.source }}"
+          ls "$ANDROID_HOME/platforms"
+          ls "$ANDROID_HOME/build-tools"
+          test -c /dev/kvm && echo KVM || true
+      - name: Compile, test and assemble
+        if: matrix.target == 'feature'
+        id: build
+        run: ./gradlew --no-daemon --continue :app:testTrialUnitTest :app:assembleTrial
+      - name: Verify trial
+        if: always() && matrix.target == 'feature' && hashFiles('app/build/outputs/apk/trial/*.apk') != ''
+        id: verify
+        run: |
+          set -eo pipefail
+          apk=(app/build/outputs/apk/trial/*.apk)
+          test "${#apk[@]}" = 1
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify --verbose --print-certs "$apk" | tee verification.txt
+          "$(dirname "$signer")/aapt" dump badging "$apk" > badging.txt
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|launchable-activity:)' badging.txt | tee -a verification.txt
+          grep -q "^package: name='auk.dialer.vroot.test'" badging.txt
+          apkanalyzer manifest print "$apk" > manifest.xml
+          grep -E 'android.intent.action.DIAL|android.telecom.InCallService|android.permission.BIND_INCALL_SERVICE' manifest.xml
+          sha256sum "$apk" | tee -a verification.txt
+          git diff --exit-code -- app/src
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.verify.outcome == 'success'
+        with:
+          path: app/build/outputs/apk/trial/*.apk
+          archive: false
+          if-no-files-found: error
+      - name: Trial lint
+        if: '!cancelled()'
+        run: ./gradlew --no-daemon :app:lintTrial
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: reports-${{ matrix.target }}
+          path: |
+            source.txt
+            verification.txt
+            manifest.xml
+            app/build/reports/lint-results-*.xml
+            app/build/test-results/testTrialUnitTest/*.xml
