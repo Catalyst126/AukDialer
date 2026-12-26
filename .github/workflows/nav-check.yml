@@ -4,6 +4,7 @@ on:
     branches: [ci/navigation-v2-checks]
 permissions:
   contents: read
+  actions: read
 jobs:
   check:
     strategy:
@@ -11,7 +12,7 @@ jobs:
       matrix:
         include:
           - target: feature
-            source: 39d18555f4ce84421c1d6f7302ab1919c4fa2f9f
+            source: fe1a64f85ebf43c8f398de2256782a1290fe73d2
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -35,10 +36,7 @@ jobs:
         if: matrix.target == 'feature'
         id: build
         run: |
-          ./gradlew :app:tasks --all > "$RUNNER_TEMP/tasks"
-          grep -E '^(test|assembleTrial|lintTrial)' "$RUNNER_TEMP/tasks"
-          task=$(awk '/^testTrial(UnitTest|HostTest)$/ || /^testTrial(UnitTest|HostTest) /{print $1; exit}' "$RUNNER_TEMP/tasks")
-          ./gradlew --continue :app:assembleTrial ":app:${task:-test}"
+          ./gradlew --continue :app:assembleTrial :app:testDebugUnitTest
       - name: Verify trial
         if: always() && matrix.target == 'feature' && hashFiles('app/build/outputs/apk/trial/*.apk') != ''
         id: verify
@@ -51,8 +49,8 @@ jobs:
           "$(dirname "$signer")/aapt" dump badging "$apk" > badging.txt
           grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|launchable-activity:)' badging.txt | tee -a verification.txt
           grep -q "^package: name='auk.dialer.vroot.test'" badging.txt
-          apkanalyzer manifest print "$apk" > manifest.xml
-          grep -E 'android.intent.action.DIAL|android.telecom.InCallService|android.permission.BIND_INCALL_SERVICE' manifest.xml
+          "$(dirname "$signer")/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          grep -E 'android.intent.action.DIAL|android.telecom.InCallService|android.permission.BIND_INCALL_SERVICE' manifest.txt
           sha256sum "$apk" | tee -a verification.txt
           git diff --exit-code -- app/src
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -61,6 +59,20 @@ jobs:
           path: app/build/outputs/apk/trial/*.apk
           archive: false
           if-no-files-found: error
+      - name: Check test suites
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          from pathlib import Path
+          required={'NavigationStyleTest','FloatingNavTest','SettingsIndexTest'}
+          for f in Path('app/build/test-results').glob('*/TEST-*.xml'):
+              s=E.parse(f).getroot()
+              print(f,s.get('tests'),s.get('failures'),s.get('errors'),s.get('skipped'))
+              assert int(s.get('tests'))>0 and not any(int(s.get(k,'0')) for k in ('failures','errors','skipped'))
+              required.discard(s.get('name').split('.')[-1])
+          assert not required, required
+          PY
       - name: Trial lint
         if: '!cancelled()'
         run: |
@@ -72,9 +84,30 @@ jobs:
           path: |
             source.txt
             verification.txt
-            manifest.xml
+            manifest.txt
             app/build/reports/lint-results-*.xml
             app/build/test-results/*/*.xml
+      - name: Compare trial lint with fb35449
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/Catalyst126/AukDialer/actions/artifacts/17912534147/zip > "$RUNNER_TEMP/base.zip"
+          echo "3480532fea26dc73087b7478721e16032acf7feea90941599fcdbe94cc7809cd  $RUNNER_TEMP/base.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/upstream"
+          python3 - "$RUNNER_TEMP/upstream" <<'PY'
+          import sys,xml.etree.ElementTree as E
+          from collections import Counter
+          from pathlib import Path
+          from os import environ
+          def issues(root):
+              path=Path(root)/'app/build/reports/lint-results-trial.xml'
+              return Counter((i.get('id'),i.get('severity'),i.get('message'),tuple(l.get('file') for l in i.findall('location')),i.get('errorLine1','').strip()) for i in E.parse(path).findall('issue'))
+          base=issues(sys.argv[1])
+          feature=issues('.')
+          print('baseline',sum(base.values()),'feature',sum(feature.values()),'added',sum((feature-base).values()))
+          assert not feature-base,feature-base
+          PY
       - name: Fetch capture scripts
         if: always() && steps.verify.outcome == 'success'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

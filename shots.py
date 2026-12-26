@@ -73,7 +73,17 @@ cases=[
 ('en-hidden',360,'en-US',1.0,True,False,1,'2,1,3,4,0','0'),
 ('en-invalid',412,'en-US',1.0,False,False,None,'0,2,1,3,4','',{'top_bar_style':'bad','floating_top_bar':True,'floating_bottom_nav':1}),
 ('en-legacy',412,'en-US',1.0,False,False,None,'0,2,1,3,4','',{'floating_top_bar':True}),
+('en-search',360,'en-US',1.0,True,True,2),
+('en-ime',360,'en-US',1.3,False,False,1),
+('en-editor',360,'en-US',1.0,False,True,1),
+('en-drawer',360,'en-US',1.0,False,False,1,'0,2,1,3,4','',{'side_menu':True}),
+('fr-379',379,'fr-FR',1.0,True,False,2,'3,4,0,2,1','1'),
+('fr-380',380,'fr-FR',1.0,True,False,2,'3,4,0,2,1','1'),
+('fr-412',412,'fr-FR',1.0,False,True,1,'4,3,0,2,1'),
+('de-max',320,'de-DE',2.0,True,False,2,'4,1,0,3,2','2'),
+('en-glass-default',412,'en-US',1.0,True,True,None),
 ]
+failed=[]
 for name,*case in cases:
     try:
         start(*case)
@@ -95,6 +105,24 @@ for name,*case in cases:
                 sh('input swipe 340 1270 340 530 430')
                 shot(name+'-options')
             else: shot(name+'-settings')
+        if name=='en-search':
+            if tap('Settings') and tap('Search settings'):
+                sh('input text Minimal')
+                shot(name+'-results')
+                if tap('Header'): shot(name+'-target')
+        if name=='en-ime':
+            if tap('Show filters'): shot(name+'-chips')
+            if tap('Search'):
+                shot(name+'-open')
+                sh('input keyevent 4')
+                shot(name+'-closed')
+        if name=='en-editor':
+            if tap('Settings') and tap('Interface',4) and tap('Bottom navigation',10):
+                shot(name+'-preview')
+        if name=='en-drawer' and tap('Open menu'): shot(name+'-open')
     except Exception:
+        failed.append(name)
         traceback.print_exc()
         print(sh('logcat -b crash -d -t 16 || true'))
+
+assert not failed,failed
