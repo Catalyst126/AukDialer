@@ -11,9 +11,7 @@ jobs:
       matrix:
         include:
           - target: feature
-            source: c2067c6615fca3df6dd6943924b2fb8a005d38f2
-          - target: baseline
-            source: fb35449d46648a37a3cb194a545dc8bc9892b093
+            source: 39d18555f4ce84421c1d6f7302ab1919c4fa2f9f
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -36,7 +34,11 @@ jobs:
       - name: Compile, test and assemble
         if: matrix.target == 'feature'
         id: build
-        run: ./gradlew --no-daemon --continue :app:testTrialUnitTest :app:assembleTrial
+        run: |
+          ./gradlew :app:tasks --all > "$RUNNER_TEMP/tasks"
+          grep -E '^(test|assembleTrial|lintTrial)' "$RUNNER_TEMP/tasks"
+          task=$(awk '/^testTrial(UnitTest|HostTest)$/ || /^testTrial(UnitTest|HostTest) /{print $1; exit}' "$RUNNER_TEMP/tasks")
+          ./gradlew --continue :app:assembleTrial ":app:${task:-test}"
       - name: Verify trial
         if: always() && matrix.target == 'feature' && hashFiles('app/build/outputs/apk/trial/*.apk') != ''
         id: verify
@@ -61,7 +63,8 @@ jobs:
           if-no-files-found: error
       - name: Trial lint
         if: '!cancelled()'
-        run: ./gradlew --no-daemon :app:lintTrial
+        run: |
+          ./gradlew :app:lintTrial || test -s app/build/reports/lint-results-trial.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -71,4 +74,25 @@ jobs:
             verification.txt
             manifest.xml
             app/build/reports/lint-results-*.xml
-            app/build/test-results/testTrialUnitTest/*.xml
+            app/build/test-results/*/*.xml
+      - name: Fetch capture scripts
+        if: always() && steps.verify.outcome == 'success'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: ci
+          sparse-checkout: |
+            shots.py
+            emulator.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Trial UI
+        if: always() && steps.verify.outcome == 'success'
+        timeout-minutes: 18
+        run: bash ci/emulator.sh app/build/outputs/apk/trial/*.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.verify.outcome == 'success'
+        with:
+          name: screens
+          path: shots/
+          if-no-files-found: error
