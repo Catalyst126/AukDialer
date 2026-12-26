@@ -1,4 +1,4 @@
-name: Navigation v2 trial
+name: Navigation v2 device checks
 on:
   push:
     branches: [ci/navigation-v2-checks]
@@ -6,125 +6,30 @@ permissions:
   contents: read
   actions: read
 jobs:
-  check:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: feature
-            source: fe1a64f85ebf43c8f398de2256782a1290fe73d2
+  device:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ matrix.source }}
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-        with:
-          distribution: zulu
-          java-version: '17'
-          cache: gradle
-      - name: Check source and SDK
-        run: |
-          git rev-parse HEAD | tee source.txt
-          test "$(cat source.txt)" = "${{ matrix.source }}"
-          ls "$ANDROID_HOME/platforms"
-          ls "$ANDROID_HOME/build-tools"
-          test -c /dev/kvm && echo KVM || true
-      - name: Compile, test and assemble
-        if: matrix.target == 'feature'
-        id: build
-        run: |
-          ./gradlew --continue :app:assembleTrial :app:testDebugUnitTest
-      - name: Verify trial
-        if: always() && matrix.target == 'feature' && hashFiles('app/build/outputs/apk/trial/*.apk') != ''
-        id: verify
-        run: |
-          set -eo pipefail
-          apk=(app/build/outputs/apk/trial/*.apk)
-          test "${#apk[@]}" = 1
-          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$signer" verify --verbose --print-certs "$apk" | tee verification.txt
-          "$(dirname "$signer")/aapt" dump badging "$apk" > badging.txt
-          grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|launchable-activity:)' badging.txt | tee -a verification.txt
-          grep -q "^package: name='auk.dialer.vroot.test'" badging.txt
-          "$(dirname "$signer")/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
-          grep -E 'android.intent.action.DIAL|android.telecom.InCallService|android.permission.BIND_INCALL_SERVICE' manifest.txt
-          sha256sum "$apk" | tee -a verification.txt
-          git diff --exit-code -- app/src
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always() && steps.verify.outcome == 'success'
-        with:
-          path: app/build/outputs/apk/trial/*.apk
-          archive: false
-          if-no-files-found: error
-      - name: Check test suites
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import xml.etree.ElementTree as E
-          from pathlib import Path
-          required={'NavigationStyleTest','FloatingNavTest','SettingsIndexTest'}
-          for f in Path('app/build/test-results').glob('*/TEST-*.xml'):
-              s=E.parse(f).getroot()
-              print(f,s.get('tests'),s.get('failures'),s.get('errors'),s.get('skipped'))
-              assert int(s.get('tests'))>0 and not any(int(s.get(k,'0')) for k in ('failures','errors','skipped'))
-              required.discard(s.get('name').split('.')[-1])
-          assert not required, required
-          PY
-      - name: Trial lint
-        if: '!cancelled()'
-        run: |
-          ./gradlew :app:lintTrial || test -s app/build/reports/lint-results-trial.xml
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: reports-${{ matrix.target }}
-          path: |
-            source.txt
-            verification.txt
-            manifest.txt
-            app/build/reports/lint-results-*.xml
-            app/build/test-results/*/*.xml
-      - name: Compare trial lint with fb35449
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api repos/Catalyst126/AukDialer/actions/artifacts/17912534147/zip > "$RUNNER_TEMP/base.zip"
-          echo "3480532fea26dc73087b7478721e16032acf7feea90941599fcdbe94cc7809cd  $RUNNER_TEMP/base.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/upstream"
-          python3 - "$RUNNER_TEMP/upstream" <<'PY'
-          import sys,xml.etree.ElementTree as E
-          from collections import Counter
-          from pathlib import Path
-          from os import environ
-          def issues(root):
-              path=Path(root)/'app/build/reports/lint-results-trial.xml'
-              return Counter((i.get('id'),i.get('severity'),i.get('message'),tuple(l.get('file') for l in i.findall('location')),i.get('errorLine1','').strip()) for i in E.parse(path).findall('issue'))
-          base=issues(sys.argv[1])
-          feature=issues('.')
-          print('baseline',sum(base.values()),'feature',sum(feature.values()),'added',sum((feature-base).values()))
-          assert not feature-base,feature-base
-          PY
-      - name: Fetch capture scripts
-        if: always() && steps.verify.outcome == 'success'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
           path: ci
           sparse-checkout: |
             shots.py
             emulator.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Verify fe1a64f trial download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/Catalyst126/AukDialer/actions/artifacts/17913349000/zip > trial.apk
+          echo "cd463dfbe0a561243cce31fb025b67687c759b28764592040f2a30fee48145dc  trial.apk" | sha256sum -c -
+          unzip -p trial.apk META-INF/version-control-info.textproto | grep fe1a64f85ebf43c8f398de2256782a1290fe73d2
       - name: Trial UI
-        if: always() && steps.verify.outcome == 'success'
         timeout-minutes: 18
-        run: bash ci/emulator.sh app/build/outputs/apk/trial/*.apk
+        run: bash ci/emulator.sh trial.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always() && steps.verify.outcome == 'success'
+        if: always()
         with:
           name: screens
           path: shots/
