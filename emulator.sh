@@ -26,10 +26,16 @@ adb root
 sleep 2
 adb wait-for-device
 adb shell id
+sleep 15
 adb shell input keyevent 82
 adb shell wm dismiss-keyguard || true
 adb shell settings put system screen_off_timeout 1800000
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
 adb shell wm density 320
+adb shell wm size 824x1720
+sleep 5
 adb install -g "$1"
 adb shell cmd role add-role-holder --user 0 android.app.role.DIALER auk.dialer.vroot.test
 adb shell dumpsys role | grep -A5 'android.app.role.DIALER' | tee shots/role.txt || true

@@ -8,6 +8,17 @@ def sh(cmd):
     return adb('shell',cmd).decode().strip()
 def shot(name):
     time.sleep(1)
+    for i in range(6):
+        focus=sh('dumpsys window | grep mCurrentFocus | head -1')
+        if pkg in focus and 'Not Responding' not in focus: break
+        print('waiting',focus)
+        if 'nexuslauncher' in focus and 'Not Responding' in focus:
+            tap('Close app')
+        elif 'System UI' in focus and 'Not Responding' in focus: tap('Wait')
+        else: time.sleep(1)
+    else:
+        (out/('failure-'+name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
+        raise RuntimeError(focus)
     (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
     print(name, sh('dumpsys window | grep mCurrentFocus | head -1'))
 def nodes():
@@ -35,7 +46,7 @@ def tap(label, scroll=0):
 
 def start(w,lang,scale,night,glass,style,order='0,2,1,3,4',hidden='',extra=None):
     sh('am force-stop '+pkg)
-    sh(f'wm size {w*2}x1720')
+    if f'{w*2}x1720' not in sh('wm size'): sh(f'wm size {w*2}x1720')
     sh('settings put system font_scale '+str(scale))
     sh('cmd uimode night '+('yes' if night else 'no'))
     sh(f'cmd locale set-app-locales {pkg} --user 0 --locales {lang}')
@@ -56,7 +67,7 @@ def start(w,lang,scale,night,glass,style,order='0,2,1,3,4',hidden='',extra=None)
     assert uid.isdigit() and int(uid)>=10000,uid
     adb('shell',f'mkdir -p {d} && cat > {f} && chown {uid}:{uid} {d} {f} && chmod 600 {f} && restorecon -RF {d}',data=ET.tostring(xml))
     print(sh(f'am start -W -n {pkg}/auk.dialer.vroot.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER')[-108:])
-    time.sleep(2)
+    time.sleep(3)
 
 cases=[
 ('en-default',412,'en-US',1.0,False,False,None),
@@ -126,3 +137,5 @@ for name,*case in cases:
         print(sh('logcat -b crash -d -t 16 || true'))
 
 assert not failed,failed
+for suffix in ['fr-320-more','en-dark-styles','en-412-styles','en-dark-dial','en-412-back']:
+    assert (out/(suffix+'.png')).exists(),suffix
