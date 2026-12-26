@@ -94,7 +94,7 @@ android {
         // installs next to the real app, with a badge on its icon and in its title bars.
         trial {
             initWith buildTypes.getByName('debug')
-            applicationIdSuffix = ".test"
+            applicationIdSuffix = ".test.startup"
             versionNameSuffix = "-test"
             buildConfigField "boolean", "TRIAL", "true"
         }

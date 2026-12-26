@@ -1,0 +1,89 @@
+name: Trial startup regression
+on:
+  push:
+    branches: [ci/startup-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: upstream
+            source: 7ebc8e39dbac26a58294dcd678da2fec5c126f62
+            package: auk.dialer.vroot.test
+          - target: device
+            source: ${{ github.sha }}
+            package: auk.dialer.vroot.test.startup
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+      - name: Check source and SDK
+        run: |
+          git rev-parse HEAD | tee source.txt
+          test "$(cat source.txt)" = "${{ matrix.source }}"
+          ls "$ANDROID_HOME/platforms"
+          ls "$ANDROID_HOME/build-tools"
+          test -c /dev/kvm && echo KVM || true
+      - name: Compile, test and assemble
+        id: build
+        run: |
+          ./gradlew --continue :app:assembleTrial :app:testDebugUnitTest
+      - name: Verify trial
+        id: verify
+        run: |
+          set -eo pipefail
+          apk=(app/build/outputs/apk/trial/*.apk)
+          test "${#apk[@]}" = 1
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify --verbose --print-certs "$apk" | tee verification.txt
+          "$(dirname "$signer")/aapt" dump badging "$apk" > badging.txt
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|launchable-activity:)' badging.txt | tee -a verification.txt
+          grep -F "package: name='${{ matrix.package }}'" badging.txt
+          unzip -p "$apk" META-INF/version-control-info.textproto | grep -F "${{ matrix.source }}" | tee -a verification.txt
+          "$(dirname "$signer")/aapt" dump xmltree "$apk" AndroidManifest.xml > manifest.txt
+          grep -E 'android.intent.action.DIAL|android.telecom.InCallService|android.permission.BIND_INCALL_SERVICE' manifest.txt
+          cp "$apk" "${{ matrix.target }}-trial.apk"
+          sha256sum "${{ matrix.target }}-trial.apk" | tee -a verification.txt
+          git diff --exit-code -- app/src
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.verify.outcome == 'success'
+        with:
+          path: ${{ matrix.target }}-trial.apk
+          archive: false
+          if-no-files-found: error
+      - name: Check test suites
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          from pathlib import Path
+          required={'DescribeTest'}
+          if '${{ matrix.target }}' == 'device':
+              required.update(['NavigationStyleTest','FloatingNavTest','SettingsIndexTest'])
+          for f in Path('app/build/test-results').glob('*/TEST-*.xml'):
+              s=E.parse(f).getroot()
+              print(f,s.get('tests'),s.get('failures'),s.get('errors'),s.get('skipped'))
+              assert int(s.get('tests'))>0 and not any(int(s.get(k,'0')) for k in ('failures','errors','skipped'))
+              required.discard(s.get('name').split('.')[-1])
+          assert not required, required
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: reports-${{ matrix.target }}
+          path: |
+            source.txt
+            verification.txt
+            manifest.txt
+            app/build/test-results/*/*.xml
