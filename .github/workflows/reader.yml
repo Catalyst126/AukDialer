@@ -1,0 +1,66 @@
+name: Navigation accessibility reader
+on:
+  push:
+    branches: [ci/navigation-5d-probe]
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Build a read-only UI Automator action reader
+        run: |
+          set -eu
+          sdk="$ANDROID_HOME/platforms/android-36/android.jar"
+          d8=$(find "$ANDROID_HOME/build-tools" -name d8 -type f | sort -V | tail -1)
+          # Compile-only signatures for Android's on-device UI Automator runner.
+          cat > UiAutomatorTestCase.java <<'EOF'
+          package com.android.uiautomator.testrunner;
+          public class UiAutomatorTestCase { public native android.os.Bundle getParams(); }
+          EOF
+          cat > UiSelector.java <<'EOF'
+          package com.android.uiautomator.core;
+          public class UiSelector {
+              public native UiSelector packageName(String name);
+              public native UiSelector description(String name);
+          }
+          EOF
+          cat > UiObject.java <<'EOF'
+          package com.android.uiautomator.core;
+          public class UiObject {
+              public UiObject(UiSelector s) {}
+              protected native android.view.accessibility.AccessibilityNodeInfo findAccessibilityNodeInfo(long timeout);
+          }
+          EOF
+          cat > MoreReader.java <<'EOF'
+          package nav;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          import com.android.uiautomator.core.*;
+          import com.android.uiautomator.testrunner.UiAutomatorTestCase;
+          public class MoreReader extends UiAutomatorTestCase {
+              static class Button extends UiObject {
+                  Button(String name) {
+                      super(new UiSelector().packageName("auk.dialer.vroot.test.nav5d").description(name));
+                  }
+                  AccessibilityNodeInfo read() { return findAccessibilityNodeInfo(1500); }
+              }
+              public void testMore() {
+                  AccessibilityNodeInfo n = new Button(getParams().getString("label")).read();
+                  if (n == null) throw new AssertionError("No More control");
+                  System.out.println("More class=" + n.getClassName() + " state=" + n.getStateDescription()
+                      + " checkable=" + n.isCheckable() + " focusable=" + n.isFocusable() + " focused=" + n.isFocused());
+                  for (AccessibilityNodeInfo.AccessibilityAction a : n.getActionList())
+                      if (a.getId() == AccessibilityNodeInfo.ACTION_CLICK)
+                          System.out.println("Click label=" + a.getLabel());
+              }
+          }
+          EOF
+          javac --release 8 -cp "$sdk" -d classes *.java
+          "$d8" --min-api 30 --lib "$sdk" --classpath classes --output auk-nav5d.jar classes/nav/*.class
+          sha256sum auk-nav5d.jar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: auk-nav5d.jar
+          archive: false
+          if-no-files-found: error
