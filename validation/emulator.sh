@@ -39,7 +39,7 @@ for scale in 1.5 2.0; do
   sleep 3
   echo "API $1 font $scale"
   adb shell am instrument -w -e api "$1" -e scale "$scale" auk.dialer.vroot.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/$scale.log" || failed=1
-  grep -Fq 'OK (2 tests)' "$RUNNER_TEMP/$scale.log" || failed=1
+  grep -Fq 'OK (4 tests)' "$RUNNER_TEMP/$scale.log" || failed=1
 done
 if [[ $old = null ]]; then adb shell settings delete system font_scale; else adb shell settings put system font_scale "$old"; fi
 exit "$failed"
