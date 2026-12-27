@@ -37,7 +37,8 @@ def checkpoint(step,n):
     assert last['creates']==n
     assert counts==[1 if fixed or last['single']=='true' else n,1 if fixed else n],counts
     if fixed:
-        assert last['attached']==n and last['removed']==n-1 and last['stale']==0 and last['callbacks']>0
+        assert last['attached']==n and last['removed']==n-1 and last['cancelled']==n-1 and last['stale']==0 and last['callbacks']>0
+        assert all(r['maxSamples']<=40 and r['frames']<=5120 for r in rows)
     if step=='start': initial=last['usedKiB']
     if step=='idle': assert last['usedKiB']-initial<32768
     focus()
