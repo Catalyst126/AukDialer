@@ -1,0 +1,31 @@
+name: Isolated navigation validation
+on:
+  push:
+    branches: [ci/validation-6a]
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 30]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+      - name: Verify source and build
+        run: |
+          set -eu
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD:app/src/main)" = "dd2e5010d53077a1c52c00eb967ebb60213af1fd"
+          ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Test both exact scales
+        run: bash validation/emulator.sh ${{ matrix.api }}
