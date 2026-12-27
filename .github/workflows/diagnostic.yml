@@ -6,45 +6,32 @@ permissions:
   contents: read
   actions: read
 jobs:
-  upstream:
+  comparison:
     runs-on: ubuntu-latest
-    timeout-minutes: 38
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: deba708d53f85cc612a80f947f215a458e3beeaf
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: zulu
           java-version: '17'
           cache: gradle
-      - run: |
-          test "$(git rev-parse HEAD)" = "deba708d53f85cc612a80f947f215a458e3beeaf"
-          ./gradlew --continue :app:assembleTrial :app:testDebugUnitTest
-          stat -c '%s %n' app/build/outputs/apk/trial/*.apk
-      - name: Unit results
+      - name: Prepare counters
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as E
-          suites=[E.parse(p).getroot() for p in Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
-          for s in suites:
-              print(s.get('name'),s.get('tests'))
-              assert not any(int(s.get(k,'0')) for k in ('failures','errors','skipped'))
-          print('Tests passed',sum(int(s.get('tests')) for s in suites))
-          assert suites
-          PY
-      - name: Trial lint
+          git diff --exit-code deba708d53f85cc612a80f947f215a458e3beeaf -- app
+          python3 ci5c/instrument.py pair
+      - name: Assemble paired trial
+        run: ./gradlew :app:assembleTrial
+      - name: Bounded comparison
+        timeout-minutes: 12
         run: |
-          ./gradlew :app:lintTrial || test -s app/build/reports/lint-results-trial.xml
-          cp app/build/reports/lint-results-trial.xml lint.xml
-          grep 'severity=' lint.xml | sort | uniq -c | head
+          set -eo pipefail
+          sha256sum app/build/outputs/apk/trial/*.apk
+          bash ci5c/emulator.sh app/build/outputs/apk/trial/*.apk pair | tee counters.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: baseline
-          path: |
-            lint.xml
-            app/build/test-results/testDebugUnitTest/*.xml
-          if-no-files-found: error
+          name: counters
+          path: counters.txt
