@@ -1,0 +1,112 @@
+name: Navigation checks and isolated device trial
+on:
+  push:
+    branches: [ci/navigation-5d]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 49adf5a140ac70a221d91b7718113a54ac8c53bc
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+      - name: Verify revision and test
+        run: |
+          test "$(git rev-parse HEAD)" = "49adf5a140ac70a221d91b7718113a54ac8c53bc"
+          ./gradlew :app:testDebugUnitTest
+      - name: Unit results
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as E
+          suites=[E.parse(p).getroot() for p in Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
+          for s in suites:
+              print(s.get('name'),s.get('tests'))
+              assert not any(int(s.get(k,'0')) for k in ('failures','errors','skipped'))
+          print('Tests passed',sum(int(s.get('tests')) for s in suites))
+          assert any(s.get('name').endswith('.FloatingNavTest') for s in suites)
+          PY
+      - name: Trial lint
+        run: |
+          ./gradlew :app:lintTrial || test -s app/build/reports/lint-results-trial.xml
+          cp app/build/reports/lint-results-trial.xml lint.xml
+          grep 'severity=' lint.xml | sort | uniq -c | head
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: navigation-reports
+          path: |
+            lint.xml
+            app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+      - name: Compare trial lint with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api repos/Catalyst126/AukDialer/actions/runs/52048725879/artifacts --jq '.artifacts[]|select(.name=="baseline")|.id')
+          test -n "$id"
+          gh api "repos/Catalyst126/AukDialer/actions/artifacts/$id/zip" > baseline.zip
+          unzip -p baseline.zip lint.xml > baseline.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          from collections import Counter
+          def issues(path):
+              rows=E.parse(path).findall('issue')
+              print(path,Counter(i.get('severity') for i in rows))
+              assert rows
+              return Counter((i.get('id'),i.get('severity'),i.get('message'),tuple(l.get('file') for l in i.findall('location')),i.get('errorLine1','').strip()) for i in rows)
+          base=issues('baseline.xml')
+          fix=issues('lint.xml')
+          print('added',sum((fix-base).values()),'removed',sum((base-fix).values()))
+          assert not fix-base,fix-base
+          PY
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c8164d509c5eca7e53ab4deff34bf05018fbfe71
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+      - name: Give the trial its own package
+        run: |
+          test "$(git rev-parse HEAD)" = "c8164d509c5eca7e53ab4deff34bf05018fbfe71"
+          sed -i 's/applicationIdSuffix = "\.test"/applicationIdSuffix = ".test.nav5d"/' app/build.gradle
+          sed -i 's|<string name="app_name">.*</string>|<string name="app_name">Auk Nav 5D</string>|' app/src/trial/res/values*/strings.xml
+          git diff -- app/build.gradle app/src/trial/res
+          ./gradlew :app:assembleTrial
+      - name: Verify signature, source, package and digest
+        run: |
+          set -eo pipefail
+          cp app/build/outputs/apk/trial/*.apk navigation-trial.apk
+          apk=navigation-trial.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify --verbose --print-certs "$apk"
+          "$(dirname "$signer")/aapt" dump badging "$apk" > badging.txt
+          grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:|launchable-activity:)' badging.txt
+          grep -F "package: name='auk.dialer.vroot.test.nav5d'" badging.txt
+          if grep '^application-debuggable' badging.txt; then exit 1; fi
+          unzip -p "$apk" META-INF/version-control-info.textproto | grep -F "c8164d509c5eca7e53ab4deff34bf05018fbfe71"
+          sha256sum "$apk"
+          stat -c '%s %n' "$apk"
+          grep -F "application-label:'Auk Nav 5D'" badging.txt
+          git diff --exit-code -- app/src/main
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          path: navigation-trial.apk
+          archive: false
+          if-no-files-found: error
