@@ -26,6 +26,18 @@ jobs:
           set -eu
           git rev-parse HEAD
           test "$(git rev-parse HEAD:app/src/main)" = "dd2e5010d53077a1c52c00eb967ebb60213af1fd"
-          ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+          # Keep instrumentation dependencies and test-visible APIs intact on the emulator.
+          cat > "$RUNNER_TEMP/instrumentation.gradle" <<'EOF'
+          beforeProject { project ->
+              project.pluginManager.withPlugin('com.android.application') {
+                  project.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+                      def debug = dsl.buildTypes.getByName('debug')
+                      debug.shrinkResources = false
+                      debug.minifyEnabled = false
+                  }
+              }
+          }
+          EOF
+          ./gradlew --init-script "$RUNNER_TEMP/instrumentation.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Test both exact scales
         run: bash validation/emulator.sh ${{ matrix.api }}
