@@ -1,0 +1,91 @@
+name: Integrated navigation comparison
+on:
+  push:
+    branches: [ci/integration-7]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 48
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: upstream
+            sha: e9c4387c5d40643c572dad040bbb99642d4a68fa
+          - label: integrated
+            sha: 7d2345757bb5744382abe74fd7d78de566bd1835
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: validation
+          persist-credentials: false
+          path: ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.sha }}
+          path: src
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+      - name: Compile, test and verify trial
+        working-directory: src
+        run: |
+          set -eo pipefail
+          test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+          mkdir -p ../report
+          git rev-parse HEAD > ../report/revision.txt
+          ./gradlew :app:testDebugUnitTest :app:assembleTrial
+          python3 ../ci/validation/checks.py ${{ matrix.label }} | tee ../report/results.txt
+          apk=(app/build/outputs/apk/trial/*.apk)
+          test "${#apk[@]}" = 1
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify "${apk[0]}"
+          unzip -p "${apk[0]}" META-INF/version-control-info.textproto | grep -F "${{ matrix.sha }}"
+          sha256sum "${apk[0]}" | tee ../report/apk.txt
+          stat -c '%s' "${apk[0]}" >> ../report/apk.txt
+          git diff --exit-code -- app/src
+      - name: Trial lint
+        working-directory: src
+        run: |
+          ./gradlew :app:lintTrial || test -s app/build/reports/lint-results-trial.xml
+          cp app/build/reports/lint-results-trial.xml ../report/lint.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ${{ matrix.label }}-report
+          path: report/
+          if-no-files-found: error
+      - name: Matched Android 15 regression
+        timeout-minutes: 19
+        run: |
+          set -eo pipefail
+          mkdir -p shots
+          bash ci/validation/emulator.sh src/app/build/outputs/apk/trial/*.apk ${{ matrix.label }} | tee shots/device.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ${{ matrix.label }}-screens
+          path: shots/
+          if-no-files-found: error
+  compare:
+    needs: validate
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: validation
+          persist-credentials: false
+      - name: Compare current trial lint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern '*-report'
+          python3 validation/checks.py compare
