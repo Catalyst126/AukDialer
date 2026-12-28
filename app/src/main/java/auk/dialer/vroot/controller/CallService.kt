@@ -29,7 +29,6 @@ import android.telecom.CallAudioState
 import android.telecom.Connection
 import android.telecom.DisconnectCause
 import android.telecom.InCallService
-import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -576,8 +575,9 @@ class CallService : InCallService() {
     // Listens to the proximity sensor only while a call is live and the option is on.
     private fun updateProximityRouteSwitcher(calls: List<Call>) {
         val live = calls.any { it.currentState == Call.STATE_ACTIVE || it.currentState == Call.STATE_DIALING }
-        if (live && preferenceManager.getBoolean(PreferenceManager.KEY_PROXIMITY_SPEAKER_SWITCH, false)) {
-            proximityRouteSwitcher.start(speakerFirst = preferenceManager.getBoolean(PreferenceManager.KEY_PROXIMITY_SPEAKER_FIRST, false))
+        val autoSpeaker = preferenceManager.autoSpeaker
+        if (live && autoSpeaker != PreferenceManager.AUTO_SPEAKER_OFF) {
+            proximityRouteSwitcher.start(speakerFirst = autoSpeaker == PreferenceManager.AUTO_SPEAKER_FROM_START)
         } else {
             proximityRouteSwitcher.stop()
         }
@@ -587,11 +587,7 @@ class CallService : InCallService() {
     // Same as a volume key press: Telecom stops its ringer, and the app's own ringer follows.
     private fun silenceRinging() {
         Journal.note { "ringing: silenced by turning the phone over" }
-        try {
-            (getSystemService(Context.TELECOM_SERVICE) as TelecomManager).silenceRinger()
-        } catch (e: SecurityException) {
-            Journal.failed(e) { "ringing: silencing the phone" }
-        }
+        silenceTelecomRinger(this)
         if (contactRingerCall != null) stopContactRinger()
     }
 
