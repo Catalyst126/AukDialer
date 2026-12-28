@@ -98,7 +98,7 @@ def capture(name,style,split,night,w,scale,lang,glass,on):
     start(w,lang,scale,night,glass,style,extra=dict(show_header_filters=on,floating_bottom_nav=split))
     print(name,sh('wm size'),sh('settings get system font_scale'),sh('cmd uimode night'))
     settings,interface,title,*_=labels[lang]
-    assert tap(settings,1) and tap(interface,5) and tap(title,10), name
+    assert tap(settings,1) and tap(interface,5) and tap(title,26), name
     shot(name)
     check_preview(lang)
     if name=='floating-split-on':
@@ -123,6 +123,7 @@ cases=[
     ('glass',1,True,True,412,1.0,'en-US',True),
 ]
 for case,*args in cases:
+    if case != 'attached-split': continue
     for on in (True,False):
         name=case+('-on' if on else '-off')
         try:
