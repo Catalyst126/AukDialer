@@ -15,9 +15,6 @@ if [[ $variant == trial ]]; then id+=.test; fi
 "$(dirname "$buildtools")/aapt" dump badging "$variant.apk" > badging.txt
 grep -F "package: name='$id'" badging.txt
 echo "$2" > revision
-# Where AGP embeds revision metadata, reject any disagreement.
-if unzip -Z1 "$variant.apk" | grep -Fx 'META-INF/version-control-info.textproto' >/dev/null; then
-  unzip -p "$variant.apk" META-INF/version-control-info.textproto | tee embedded.txt
-  grep -F "$2" embedded.txt
-fi
 sha256sum "$variant.apk" | tee SHA256SUMS
+unzip -p "$variant.apk" META-INF/version-control-info.textproto | tee embedded.txt
+grep -F "$2" embedded.txt

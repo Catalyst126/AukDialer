@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  CANDIDATE: b850b59c4c325cb72f39ddb09550d32a77a5858d
+  CANDIDATE: e1920f914c444a652d48c202018a6e63ed484a7d
   CONTROL: 7c81b2f5b80c7706e8015d60a4c8100a3e7998b5
   BEFORE: dd18f38056242c3380b3095c29b025b05da7affb
 
@@ -76,6 +76,17 @@ jobs:
       - name: Audit JUnit and lint evidence
         if: always()
         run: python3 validation/results.py
+      - name: Repeat phone journal assertion in isolation
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        working-directory: src
+        run: |
+          ./gradlew :app:testDebugUnitTest --tests 'auk.dialer.vroot.controller.journal.PhoneWatchTest.itTellsHowThePhoneStandsAndOnlyWhenThatChanges'
+      - name: Preserve isolated test result
+        if: always()
+        run: |
+          mkdir -p report/isolated
+          cp src/app/build/test-results/testDebugUnitTest/TEST-*.PhoneWatchTest.xml report/isolated/
+          grep -F 'tests="1"' report/isolated/TEST-*.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -132,6 +143,17 @@ jobs:
       - name: Audit JUnit and lint evidence
         if: always()
         run: python3 validation/results.py
+      - name: Repeat phone journal assertion in isolation
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        working-directory: src
+        run: |
+          ./gradlew :app:testDebugUnitTest --tests 'auk.dialer.vroot.controller.journal.PhoneWatchTest.itTellsHowThePhoneStandsAndOnlyWhenThatChanges'
+      - name: Preserve isolated test result
+        if: always()
+        run: |
+          mkdir -p report/isolated
+          cp src/app/build/test-results/testDebugUnitTest/TEST-*.PhoneWatchTest.xml report/isolated/
+          grep -F 'tests="1"' report/isolated/TEST-*.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

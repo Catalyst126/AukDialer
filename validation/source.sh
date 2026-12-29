@@ -2,12 +2,17 @@
 set -euo pipefail
 mkdir -p report
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-test "$(git show -s --format=%P HEAD)" = "$CANDIDATE"
-test "$(git rev-parse "$CANDIDATE^{tree}")" = 5168971809d2605e80e28a852dc77c83f130c88f
+test "$(git show -s --format=%P HEAD)" = "e2d72929f76ebbdd173f2cea715fae42237c6664 $CANDIDATE"
+test "$(git show -s --format=%P HEAD^2)" = b850b59c4c325cb72f39ddb09550d32a77a5858d
+test "$(git rev-parse "$CANDIDATE^{tree}")" = 71c958958e35c6a325b747129f265a8b25f98347
 git diff --exit-code "$CANDIDATE" HEAD -- . ':(exclude)validation/' ':(exclude).github/workflows/pr18.yml'
 git merge-base --is-ancestor "$CONTROL" "$CANDIDATE"
 git merge-base --is-ancestor "$BEFORE" "$CANDIDATE"
-git worktree add --detach src "$1"
+# Give AGP a real .git directory while reusing the checkout's local objects.
+git clone --local --no-checkout . src
+git -C src remote set-url origin "$(git remote get-url origin)"
+git -C src checkout --detach "$1"
+test -d src/.git
 test "$(git -C src rev-parse HEAD)" = "$1"
 test -z "$(git -C src status --porcelain)"
 git -C src show -s --format='%H %T' | tee report/source.txt

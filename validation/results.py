@@ -48,7 +48,8 @@ if formal != (['failed'] if role=='before' else ['passed']):
     trouble.append('German formality check missing or unexpected outcome')
 failed = [(c,n,e) for c,n,s,e in cases if s=='failed']
 if role=='before':
-    expected = {'anUnreleasedSwitchCannotChangeTheDefault','theUserIsSpokenToFormally',
+    expected = {'theRecentsSampleUsesTheChosenSplitBar',
+                'anUnreleasedSwitchCannotChangeTheDefault','theUserIsSpokenToFormally',
                 'swipingAndReopeningRevealTheSelectedTabWithoutGlassSupport',
                 'browsingTabsLeavesThePageAndTheDialpadAlone',
                 'aRestoredRightToLeftBarShowsTheLastPageBesideTheFixedButton',
