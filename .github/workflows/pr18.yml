@@ -1,0 +1,267 @@
+name: PR 18 isolated review
+on:
+  push:
+    branches: [ci/pr18-review-b850b59]
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE: b850b59c4c325cb72f39ddb09550d32a77a5858d
+  CONTROL: 7c81b2f5b80c7706e8015d60a4c8100a3e7998b5
+  BEFORE: dd18f38056242c3380b3095c29b025b05da7affb
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      ROLE: candidate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify parent, tree and isolated source
+        id: source
+        run: bash validation/source.sh "$CANDIDATE"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: gradle-${{ hashFiles('src/**/*.gradle', 'src/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - name: Contribution rules
+        id: rules
+        run: cd src && .github/scripts/check-pull-request.sh "$CONTROL" "$CANDIDATE"
+      - name: Assemble candidate packages
+        id: assemble
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        working-directory: src
+        run: ./gradlew assembleDebug :app:assembleTrial --continue
+      - name: Verify debug APK
+        id: debug
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        run: bash validation/apk.sh debug "$CANDIDATE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        with:
+          name: candidate-debug
+          path: packages/debug/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify trial APK
+        id: trial
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        run: bash validation/apk.sh trial "$CANDIDATE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && steps.trial.outcome == 'success' }}
+        with:
+          name: candidate-trial
+          path: packages/trial/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Lint and all unit tests
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        working-directory: src
+        run: ./gradlew lintDebug testDebugUnitTest --continue
+      - name: Audit JUnit and lint evidence
+        if: always()
+        run: python3 validation/results.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: candidate-reports
+          path: report/
+          if-no-files-found: error
+          retention-days: 7
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      ROLE: control
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify parent, tree and isolated source
+        id: source
+        run: bash validation/source.sh "$CONTROL"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: gradle-${{ hashFiles('src/**/*.gradle', 'src/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - name: Assemble control packages
+        id: assemble
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        working-directory: src
+        run: ./gradlew assembleDebug --continue
+      - name: Verify debug APK
+        id: debug
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        run: bash validation/apk.sh debug "$CONTROL"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() && steps.debug.outcome == 'success' }}
+        with:
+          name: control-debug
+          path: packages/debug/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Lint and all unit tests
+        if: ${{ !cancelled() && steps.source.outcome == 'success' }}
+        working-directory: src
+        run: ./gradlew lintDebug testDebugUnitTest --continue
+      - name: Audit JUnit and lint evidence
+        if: always()
+        run: python3 validation/results.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: control-reports
+          path: report/
+          if-no-files-found: error
+          retention-days: 7
+  before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      ROLE: before
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify parent, tree and isolated source
+        id: source
+        run: bash validation/source.sh "$BEFORE"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: gradle-${{ hashFiles('src/**/*.gradle', 'src/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+      - name: Check pre-fix behaviour with the saved regression delta
+        run: |
+          cd src
+          status=0
+          ./gradlew testDebugUnitTest --tests '*NavigationBarsTest' --tests '*NavigationStyleTest' --tests '*TextsTest.theUserIsSpokenToFormally' --continue || status=$?
+          echo "$status" > ../report/gradle-status
+          exit "$status"
+        id: baseline
+        continue-on-error: true
+      - name: Audit JUnit and lint evidence
+        if: always()
+        run: python3 validation/results.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: before-reports
+          path: report/
+          if-no-files-found: error
+          retention-days: 7
+  candidate-screens:
+    needs: candidate
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [light, dark]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: candidate-debug
+          path: binary
+      - name: Check same-run binary and revision
+        run: |
+          cd binary
+          test "$(cat revision)" = "$CANDIDATE"
+          sha256sum -c SHA256SUMS
+      - name: Capture Android 15 cases
+        timeout-minutes: 78
+        run: bash validation/emulator.sh binary/debug.apk ${{ matrix.batch }}
+      - name: Index rendered evidence
+        if: always()
+        run: |
+          if ! /usr/bin/python3 -c 'import PIL.Image, PIL.ImageDraw'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends python3-pil
+          fi
+          /usr/bin/python3 validation/index.py ${{ matrix.batch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: screens-${{ matrix.batch }}
+          path: shots/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+  control-screens:
+    needs: control
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [control]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: control-debug
+          path: binary
+      - name: Check same-run binary and revision
+        run: |
+          cd binary
+          test "$(cat revision)" = "$CONTROL"
+          sha256sum -c SHA256SUMS
+      - name: Capture Android 15 cases
+        timeout-minutes: 78
+        run: bash validation/emulator.sh binary/debug.apk ${{ matrix.batch }}
+      - name: Index rendered evidence
+        if: always()
+        run: |
+          if ! /usr/bin/python3 -c 'import PIL.Image, PIL.ImageDraw'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends python3-pil
+          fi
+          /usr/bin/python3 validation/index.py ${{ matrix.batch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: screens-${{ matrix.batch }}
+          path: shots/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
