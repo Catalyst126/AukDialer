@@ -1,61 +1,61 @@
 case,source,header,bottom,glass,edge_to_edge,theme,locale,width_dp,font_pct,tabs,data,filters,captures
-M01,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M02,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M03,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M04,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M05,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M06,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M07,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M08,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M09,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M10,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M11,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M12,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M13,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M14,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M15,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M16,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M17,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M18,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M19,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M20,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M21,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M22,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M23,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M24,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
-M25,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M26,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M27,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M28,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M29,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M30,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M31,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M32,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M33,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M34,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M35,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M36,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M37,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M38,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M39,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M40,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M41,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M42,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M43,e1920f914c444a652d48c202018a6e63ed484a7d,attached,attached,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M44,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M45,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M46,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M47,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-M48,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
-X01,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,1,light,de-DE,380,130,5,synthetic-long,0,first last reorder resize
-X02,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,1,0,dark,fr-FR,320,150,4,synthetic-long,1,long labels selection actions
-X03,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,1,1,dark,ru-RU,360,200,5,synthetic-long,0,preview before and after filters
-X04,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,0,0,light,en-US forced-RTL,320,130,5,synthetic-long,1,reverse drag reorder last restore
-X05,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,0,dark,en-US,384,100,5,synthetic-long,0,icons exact fit
-X06,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,0,dark,en-US,383,100,5,synthetic-long,1,icons just below fit
-X07,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,0,0,dark,en-US,385,100,5,synthetic-long,0,icons just above fit
-X08,e1920f914c444a652d48c202018a6e63ed484a7d,floating,split,1,1,light,de-DE,320,150,4,synthetic-long,1,Recents disabled no dialpad restored order
-X09,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,attached,0,1,light,fr-FR,360,130,5,empty,0,empty permission denied first load
-X10,e1920f914c444a652d48c202018a6e63ed484a7d,attached,split,0,1,dark,ru-RU,360,130,5,empty,1,empty search keyboard Back
-X11,e1920f914c444a652d48c202018a6e63ed484a7d,floating,attached,1,0,dark,en-US,412,100,5,synthetic-long,0,side drawer Favorites edit banner
-X12,e1920f914c444a652d48c202018a6e63ed484a7d,minimal,split,1,1,light,en-US,412,100,5,synthetic-long,1,three buttons landscape cutout recreate
+M01,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M02,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M03,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M04,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M05,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M06,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,0,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M07,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M08,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M09,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M10,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M11,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M12,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,0,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M13,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M14,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M15,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M16,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M17,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M18,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,1,0,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M19,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M20,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M21,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M22,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M23,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M24,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,1,1,light,en-US,412,100,5,synthetic-long,1,top mid selected end
+M25,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M26,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M27,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M28,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M29,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M30,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,0,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M31,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M32,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M33,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M34,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M35,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M36,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,0,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M37,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M38,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M39,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M40,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M41,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M42,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,1,0,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M43,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,attached,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M44,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M45,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M46,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M47,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+M48,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,1,1,dark,en-US,412,100,5,synthetic-long,1,top mid selected end
+X01,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,1,light,de-DE,380,130,5,synthetic-long,0,first last reorder resize
+X02,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,1,0,dark,fr-FR,320,150,4,synthetic-long,1,long labels selection actions
+X03,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,1,1,dark,ru-RU,360,200,5,synthetic-long,0,preview before and after filters
+X04,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,0,0,light,en-US forced-RTL,320,130,5,synthetic-long,1,reverse drag reorder last restore
+X05,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,0,dark,en-US,384,100,5,synthetic-long,0,icons exact fit
+X06,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,0,dark,en-US,383,100,5,synthetic-long,1,icons just below fit
+X07,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,0,0,dark,en-US,385,100,5,synthetic-long,0,icons just above fit
+X08,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,split,1,1,light,de-DE,320,150,4,synthetic-long,1,Recents disabled no dialpad restored order
+X09,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,attached,0,1,light,fr-FR,360,130,5,empty,0,empty permission denied first load
+X10,8331f483b59265e2fba25ddc8be07f1156aab8eb,attached,split,0,1,dark,ru-RU,360,130,5,empty,1,empty search keyboard Back
+X11,8331f483b59265e2fba25ddc8be07f1156aab8eb,floating,attached,1,0,dark,en-US,412,100,5,synthetic-long,0,side drawer Favorites edit banner
+X12,8331f483b59265e2fba25ddc8be07f1156aab8eb,minimal,split,1,1,light,en-US,412,100,5,synthetic-long,1,three buttons landscape cutout recreate

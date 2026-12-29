@@ -47,6 +47,11 @@ formal = [s for c,n,s,e in cases if c=='TextsTest' and n=='theUserIsSpokenToForm
 if formal != (['failed'] if role=='before' else ['passed']):
     trouble.append('German formality check missing or unexpected outcome')
 failed = [(c,n,e) for c,n,s,e in cases if s=='failed']
+if role=='candidate':
+    for cls, method in [('FloatingNavTest','aLongWordKeepsItsMeasuredWidthWhenItFitsInTheViewport'),
+                        ('NavigationBarsTest','aHiddenSelectionActionHasAnEdgeCueUntilScrolledIntoView')]:
+        if not any(c==cls and n==method and s=='passed' for c,n,s,_ in cases):
+            trouble.append('missing or failed regression: '+method)
 if role=='before':
     expected = {'theRecentsSampleUsesTheChosenSplitBar',
                 'anUnreleasedSwitchCannotChangeTheDefault','theUserIsSpokenToFormally',

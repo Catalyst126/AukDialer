@@ -189,6 +189,16 @@ def select(name,tree,split,multi=False):
         log['button']=[old,clear]
         mark('Clear moved',max(abs(a-b) for a,b in zip(centre(old),centre(clear)))<=4)
         mark('inactive dialpad still exposed',not find(active,'content_desc_dialpad'))
+    if name in ('X02','X03'):
+        # Selecting another row removes actions, so check overflow first.
+        cy=centre(clear)[1]
+        sh(f'input swipe {W-230} {cy} 95 {cy} 450')
+        revealed=shot(name+'-single-actions')
+        delete=find(revealed,'content_desc_delete_selected')
+        mark('Delete unavailable after scrolling',delete and delete[2]-delete[0]>=48 and delete[2]<clear[0])
+        mark('Clear moved during action scroll',find(revealed,'action_clear_selection')==clear)
+        sh(f'input swipe 115 {cy} {W-215} {cy} 450')
+        time.sleep(.6)
     if multi:
         extra=next((b for b in rows(active) if abs(centre(b)[1]-y)>105),None)
         if extra:
@@ -207,22 +217,56 @@ def select(name,tree,split,multi=False):
     if split:
         mark('dialpad not restored',find(restored,'content_desc_dialpad')==old)
     check(find(restored,'settings_title'),'Clear left the list')
+    return active
 
-def scroll_list(name):
+def call_rows(tree):
+    return sorted((bounds(n) for n in tree if n.get('long-clickable')=='true'
+                   and bounds(n)[2]-bounds(n)[0]>W*.4),key=lambda b:b[1])
+
+def fixture_row(tree,suffix):
+    # Screenshot mode preserves the two-digit suffix of each synthetic number.
+    number=next((bounds(n) for n in tree if n.get('text','').endswith(suffix)
+                 and '\u2022' in n.get('text','')),None)
+    if number:
+        return next((b for b in call_rows(tree) if b[1]<=centre(number)[1]<=b[3]),None)
+
+def attached_shift(r):
+    start(r,show_header_filters=False)
+    name=r['case']+'-no-filters'
+    top=shot(name+'-top')
+    check(find(top,'content_desc_show_filters'),'filters still enabled')
+    active=select(name,top,False)
+    log['attached_shift_px']=fixture_row(active,'00')[1]-fixture_row(top,'00')[1]
+    print(name,'first row shift',log['attached_shift_px'])
+
+def scroll_list(name,top):
+    first=fixture_row(top,'00')
+    filters=find(top,'filter_all')
+    check(first and filters and first[1]>filters[3],'first call missing or behind filters')
+    log['first_row']=first
     sh(f'input swipe {W//2} 1300 {W//2} 675 680')
     mid=shot(name+'-mid')
-    for _ in range(4):
-        sh(f'input swipe {W//2} 1320 {W//2} 410 230')
-        time.sleep(.6)
-    time.sleep(1)
+    previous=None
+    for _ in range(8):
+        sh(f'input swipe {W//2} 1320 {W//2} 410 300')
+        time.sleep(.8)
+        last=fixture_row(read_tree(name+'-end-check'),'27')
+        if last and last==previous:
+            break
+        previous=last
+    else:
+        log['issues'].append('last call did not settle within eight swipes')
     end=shot(name+'-end')
-    def lines(t):
-        return [n.get('text') for n in t if n.get('text') and n.get('bounds')]
-    mark('no list movement detected',lines(mid)!=lines(end))
-    sh(f'input swipe {W//2} 1320 {W//2} 620 480')
-    time.sleep(.6)
-    last=read_tree(name+'-end-check')
-    mark('last row not reached',lines(end)==lines(last))
+    row=fixture_row(end,'27')
+    check(row and row==last,'last call missing or still moving')
+    log['last_row']=row
+    mark('no list movement detected',call_rows(mid)!=call_rows(end))
+    button=find(end,'content_desc_dialpad')
+    check(button and row[3]<=button[1]-32,'last call behind dock')
+    mark('clipped last call',row[3]-row[1]>=first[3]-first[1])
+    call=find([n for n in end if row[1]<=centre(bounds(n))[1]<=row[3]],'action_call')
+    up=find(end,'content_desc_scroll_to_top')
+    mark('last call action obscured',call and (not up or call[3]<=up[1]-24))
 
 def preview(r,enabled):
     start(r,show_header_filters=enabled)
@@ -274,6 +318,11 @@ def tabs(r,tree):
     chosen_tab=shot(name+'-last')
     mark('last tab did not open',any(has(n,key) and centre(bounds(n))[1]<600 for n in chosen_tab))
     mark('fixed button shifted',find(chosen_tab,'content_desc_dialpad')==old)
+    if name=='X02':
+        first=next(bounds(n) for n in tree if has(n,'nav_recents') and bounds(n)[1]>1200)
+        label=next(bounds(n) for n in chosen_tab if has(n,key) and bounds(n)[1]>1200)
+        mark('French label wrapped',label[3]-label[1]<=first[3]-first[1]+1)
+        mark('French label outside tab strip',label[0]>=40 and label[2]<=old[0]-72)
     if name in ('X01','X04','X08'):
         sh(f'wm size {W+74}x1720')
         time.sleep(2)
@@ -389,7 +438,9 @@ def run(r):
         split=r['bottom']=='split'
         step(select,case,tree,split,case in ('M02','M18','M28','M42'))
         if log['issues'] and not (out/(case+'-cleared.png')).exists(): start(r)
-        step(scroll_list,case)
+        step(scroll_list,case,tree)
+        if case in ('M01','M07','M25','M31'):
+            step(attached_shift,r)
         if not control and (1<=int(case[1:])<=6 or 37<=int(case[1:])<=42):
             step(preview,r,batch=='light')
         if not control and case in ('M06','M25'):

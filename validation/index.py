@@ -1,23 +1,51 @@
 """Record missing cases before making contact sheets, even on partial runs."""
-import csv, json, sys
+import csv, json, os, sys
 from pathlib import Path
 
 batch=sys.argv[1]
 out=Path('shots')
 out.mkdir(exist_ok=True)
 rows=list(csv.DictReader(open('validation/matrix.csv')))
+expected={f'M{i:02}' for i in range(1,49)} | {f'X{i:02}' for i in range(1,13)}
+if len(rows)!=len(expected) or {r['case'] for r in rows}!=expected:
+    raise SystemExit('Missing, duplicate or unexpected case in matrix')
 if batch=='control':
     rows=[r for r in rows if r['case'][0]=='M' and r['header']==r['bottom']=='attached']
 else:
     rows=[r for r in rows if r['theme']==batch]
+expected={r['case'] for r in rows}
+actual={p.stem for p in out.glob('*.json')}
 issues={}
+if actual!=expected:
+    issues['case IDs']=sorted(expected^actual)
+revision=os.environ['CONTROL' if batch=='control' else 'CANDIDATE']
 summary=[]
 for r in rows:
     name=r['case']
     file=out/(name+'.json')
     item=json.loads(file.read_text()) if file.exists() else {'issues':['not executed'],'captured':[]}
     required=['top','mid','selected','end'] if name.startswith('M') else ['top']
-    missing=[x for x in required if not (out/(name+'-'+x+'.png')).exists()]
+    if name in ('X02','X03'):
+        required+=['selected','single-actions','last']
+    if name in ('M01','M07','M25','M31'):
+        required+=['no-filters-top','no-filters-selected']
+    if item.get('case')!=name or item.get('revision')!=revision or not item.get('settings'):
+        item['issues'].append('case, revision or settings evidence missing or incorrect')
+    if item.get('settings'):
+        initial=item['settings'][0]
+        settings={'glass_effect':r['glass']=='1','edge_to_edge':r['edge_to_edge']=='1',
+                  'show_header_filters':r['filters']=='1','icon_only_nav':name in ('X05','X06','X07'),
+                  'side_menu':name=='X11','rtl':'RTL' in r['locale']}
+        if batch!='control':
+            settings.update(floating_bottom_nav=r['bottom']=='split',
+                            top_bar_style=['attached','floating','minimal'].index(r['header']))
+        for key,value in settings.items():
+            if initial.get(key)!=str(value).lower():
+                item['issues'].append('wrong initial '+key)
+    if len(set(item['captured']))!=len(item['captured']):
+        item['issues'].append('duplicate capture')
+    missing=[x for x in required if name+'-'+x not in item['captured'] or
+             not all((out/(name+'-'+x+ext)).is_file() for ext in ('.png','.xml'))]
     if missing:
         item['issues'].append('missing '+str(missing))
     if item['issues']:
@@ -46,5 +74,5 @@ primary=[out/(r['case']+'-'+state+'.png') for r in rows if r['case'][0]=='M'
          for state in ['top','mid','selected','end']]
 sheet('core',primary,4)
 sheet('extras',sorted(set(out.glob('*.png'))-set(primary)),5)
-if issues or len(rows)!=(8 if batch=='control' else 30):
+if issues:
     raise SystemExit(1)
