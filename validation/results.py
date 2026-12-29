@@ -49,6 +49,8 @@ if formal != (['failed'] if role=='before' else ['passed']):
 failed = [(c,n,e) for c,n,s,e in cases if s=='failed']
 if role=='candidate':
     for cls, method in [('FloatingNavTest','aLongWordKeepsItsMeasuredWidthWhenItFitsInTheViewport'),
+                        ('FloatingNavTest','overflowShowsPartOfTheIconInsteadOfJustItsMargin'),
+                        ('NavigationBarsTest','fullWidthTabsFadeOnlyAtTheEdgeWithMoreContent'),
                         ('NavigationBarsTest','aHiddenSelectionActionHasAnEdgeCueUntilScrolledIntoView')]:
         if not any(c==cls and n==method and s=='passed' for c,n,s,_ in cases):
             trouble.append('missing or failed regression: '+method)

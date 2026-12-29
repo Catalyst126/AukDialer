@@ -2,11 +2,11 @@
 set -euo pipefail
 mkdir -p report
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-test "$(git show -s --format=%P HEAD)" = "a80423a770f69dd6bd3f88155869620116417352 $CANDIDATE"
-test "$(git show -s --format=%P HEAD^2)" = e1920f914c444a652d48c202018a6e63ed484a7d
-test "$(git rev-parse "$CANDIDATE^{tree}")" = 7d8fbb2154e1283d38e92dfb520802c3211d3b0f
+test "$(git show -s --format=%P HEAD)" = "307686496d5396c8d8b74bfbf1585076bac10bd4 $CANDIDATE"
+test "$(git show -s --format=%P HEAD^2)" = 8331f483b59265e2fba25ddc8be07f1156aab8eb
+test "$(git rev-parse "$CANDIDATE^{tree}")" = fc0f9864aa96c19d605e7efb543daa091dcb46ff
 # Only the source column may change in the approved matrix.
-git show HEAD^1:validation/matrix.csv | sed "s/e1920f914c444a652d48c202018a6e63ed484a7d/$CANDIDATE/" | cmp - validation/matrix.csv
+git show HEAD^1:validation/matrix.csv | sed "s/8331f483b59265e2fba25ddc8be07f1156aab8eb/$CANDIDATE/" | cmp - validation/matrix.csv
 git diff --exit-code "$CANDIDATE" HEAD -- . ':(exclude)validation/' ':(exclude).github/workflows/pr18.yml'
 git merge-base --is-ancestor "$CONTROL" "$CANDIDATE"
 git merge-base --is-ancestor "$BEFORE" "$CANDIDATE"
