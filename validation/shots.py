@@ -22,7 +22,7 @@ cases = list(csv.DictReader(open('validation/matrix.csv')))
 assert len(cases)==62 and all(r['source']==os.environ['CANDIDATE'] for r in cases)
 def chosen(r):
     if control:
-        return r['case'][0]=='M' and r['header']==r['bottom']=='attached'
+        return r['case'].startswith('Z') or (r['case'][0]=='M' and r['header']==r['bottom']=='attached')
     return r['theme']==batch
 
 def check(condition, reason):
@@ -279,6 +279,37 @@ def preview(r,enabled):
     mark('preview not visible',find(tree,'settings_bottom_nav_preview'))
     mark('sample controls exposed',not find(tree,'call_sort_newest'))
 
+def compare_heading(r):
+    # Both revisions have the same Preview card title on Bottom navigation.
+    start(dict(r,header='attached',bottom='attached'))
+    tap('settings_title',1)
+    tap('settings_interface_headline',6)
+    tap('settings_bottom_nav_title',24)
+    # Shorten both shared pages equally so the shorter list can scroll far enough.
+    sh(f'wm size {W}x1200')
+    try:
+        time.sleep(2)
+        check(f'{W}x1200' in sh('wm size'),'comparison viewport')
+        record_heading(r['case']+'-shared')
+    finally:
+        sh(f'wm size {W}x1720')
+
+def record_heading(name):
+    key='settings_bottom_nav_preview'
+    top=shot(name+'-top')
+    check(find(top,'settings_bottom_nav_description'),'wrong comparison page')
+    heading=find(top,key)
+    check(heading,'missing comparison heading')
+    # Aim for the archived Styles heading at y=18, allowing for touch slop.
+    # Drag in the list margin, away from the reorder controls.
+    distance=heading[1]-18+16
+    check(0<distance<850,'unexpected comparison heading position')
+    sh(f'input swipe 24 1000 24 {1000-distance} {distance*14}')
+    after=find(shot(name+'-scrolled'),key)
+    log['shared_heading_px']=[heading,after]
+    if not after or abs(after[1]-18)>16:
+        log['inconclusive'].append('shared heading did not settle near the clock')
+
 def tabs(r,tree):
     name=r['case']
     rtl=name=='X04'
@@ -434,9 +465,13 @@ def run(r):
     check(tree,'empty app hierarchy')
     if case.startswith('Z'):
         mark('missing localized Recents',find(tree,'nav_recents'))
-        step(preview,r,True)
-        sh(f'input swipe {W//2} 1350 {W//2} 420 600')
-        shot(case+'-options')
+        if not control:
+            step(preview,r,True)
+            sh(f'input swipe {W//2} 1350 {W//2} 420 600')
+            options=shot(case+'-options')
+            log['styles_heading_px']=find(options,'settings_bottom_nav_preview')
+            mark('missing localized Glass explanation',find(options,'settings_navigation_styles_glass'))
+        step(compare_heading,r)
     elif case.startswith('M'):
         mark('missing Recents',find(tree,'nav_recents'))
         mark('filters not reflected',find(tree,'content_desc_hide_filters'))

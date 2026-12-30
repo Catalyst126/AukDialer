@@ -10,7 +10,7 @@ expected={f'M{i:02}' for i in range(1,49)} | {f'X{i:02}' for i in range(1,13)} |
 if len(rows)!=len(expected) or {r['case'] for r in rows}!=expected:
     raise SystemExit('Missing, duplicate or unexpected case in matrix')
 if batch=='control':
-    rows=[r for r in rows if r['case'][0]=='M' and r['header']==r['bottom']=='attached']
+    rows=[r for r in rows if r['case'].startswith('Z') or (r['case'][0]=='M' and r['header']==r['bottom']=='attached')]
 else:
     rows=[r for r in rows if r['theme']==batch]
 expected={r['case'] for r in rows}
@@ -26,7 +26,9 @@ for r in rows:
     item=json.loads(file.read_text()) if file.exists() else {'issues':['not executed'],'captured':[]}
     required=['top','mid','selected','end'] if name.startswith('M') else ['top']
     if name.startswith('Z'):
-        required+=['preview-1','options']
+        required+=['shared-top','shared-scrolled']
+        if batch!='control':
+            required+=['preview-1','options']
     if name in ('X02','X03'):
         required+=['selected','single-actions','last']
     if name in ('M01','M07','M25','M31'):
