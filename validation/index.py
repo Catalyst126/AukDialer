@@ -6,7 +6,7 @@ batch=sys.argv[1]
 out=Path('shots')
 out.mkdir(exist_ok=True)
 rows=list(csv.DictReader(open('validation/matrix.csv')))
-expected={f'M{i:02}' for i in range(1,49)} | {f'X{i:02}' for i in range(1,13)}
+expected={f'M{i:02}' for i in range(1,49)} | {f'X{i:02}' for i in range(1,13)} | {'Z01','Z02'}
 if len(rows)!=len(expected) or {r['case'] for r in rows}!=expected:
     raise SystemExit('Missing, duplicate or unexpected case in matrix')
 if batch=='control':
@@ -25,6 +25,8 @@ for r in rows:
     file=out/(name+'.json')
     item=json.loads(file.read_text()) if file.exists() else {'issues':['not executed'],'captured':[]}
     required=['top','mid','selected','end'] if name.startswith('M') else ['top']
+    if name.startswith('Z'):
+        required+=['preview-1','options']
     if name in ('X02','X03'):
         required+=['selected','single-actions','last']
     if name in ('M01','M07','M25','M31'):

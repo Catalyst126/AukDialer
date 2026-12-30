@@ -19,7 +19,7 @@ batch = sys.argv[1]
 control = batch == 'control'
 root = Path('app/src/main/res')
 cases = list(csv.DictReader(open('validation/matrix.csv')))
-assert len(cases)==60 and all(r['source']==os.environ['CANDIDATE'] for r in cases)
+assert len(cases)==62 and all(r['source']==os.environ['CANDIDATE'] for r in cases)
 def chosen(r):
     if control:
         return r['case'][0]=='M' and r['header']==r['bottom']=='attached'
@@ -98,7 +98,7 @@ def start(r,**extra):
     sh(f'cmd locale set-app-locales {pkg} --user 0 --locales {lang}')
     labels={e.get('name'):e.text for e in ET.parse(root/'values/strings.xml').findall('string')}
     if lang!='en-US':
-        loc='values-'+lang.replace('-','-r')
+        loc='values-b+zh+Hant' if lang=='zh-Hant' else 'values-'+lang.replace('-','-r')
         labels.update({e.get('name'):e.text for e in ET.parse(root/loc/'strings.xml').findall('string')})
     case=r['case']
     hidden='0' if case=='X08' else '1' if r['tabs']=='4' else ''
@@ -432,7 +432,12 @@ def run(r):
     start(r)
     tree=shot(case+'-top')
     check(tree,'empty app hierarchy')
-    if case.startswith('M'):
+    if case.startswith('Z'):
+        mark('missing localized Recents',find(tree,'nav_recents'))
+        step(preview,r,True)
+        sh(f'input swipe {W//2} 1350 {W//2} 420 600')
+        shot(case+'-options')
+    elif case.startswith('M'):
         mark('missing Recents',find(tree,'nav_recents'))
         mark('filters not reflected',find(tree,'content_desc_hide_filters'))
         split=r['bottom']=='split'

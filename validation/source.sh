@@ -2,11 +2,20 @@
 set -euo pipefail
 mkdir -p report
 test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-test "$(git show -s --format=%P HEAD)" = "307686496d5396c8d8b74bfbf1585076bac10bd4 $CANDIDATE"
-test "$(git show -s --format=%P HEAD^2)" = 8331f483b59265e2fba25ddc8be07f1156aab8eb
-test "$(git rev-parse "$CANDIDATE^{tree}")" = fc0f9864aa96c19d605e7efb543daa091dcb46ff
+test "$(git show -s --format=%P HEAD)" = "b2d8505e52fa1978fb2c9a9346539e0bd579b66c $CANDIDATE"
+test "$(git show -s --format=%P HEAD^2)" = cfbf96a2f2d8c7f5f960200670403072bfc89323
+test "$(git show -s --format=%P HEAD^2^)" = "ae1bc1ee4bdbaf65599e03b7c36e683cfce57472 $CONTROL"
+test "$CONTROL" = f8951323007bcd08dc875a437dd1262d4d260249
+test "$(git diff --name-only HEAD^2^ HEAD^2)" = "app/src/main/res/values-b+zh+Hant/strings.xml
+app/src/main/res/values-zh-rCN/strings.xml"
+test "$(git rev-parse "$CANDIDATE^{tree}")" = 236982e2d5216297351ce48abe3773eeb31c970f
 # Only the source column may change in the approved matrix.
-git show HEAD^1:validation/matrix.csv | sed "s/8331f483b59265e2fba25ddc8be07f1156aab8eb/$CANDIDATE/" | cmp - validation/matrix.csv
+{ git show HEAD^1:validation/matrix.csv | sed "s/ae1bc1ee4bdbaf65599e03b7c36e683cfce57472/$CANDIDATE/"
+  cat <<'CHINESE'
+Z01,c7a81b29c880a61b91ce950583223b2ed536845b,floating,split,0,1,light,zh-CN,360,130,5,synthetic-long,1,Chinese preview
+Z02,c7a81b29c880a61b91ce950583223b2ed536845b,minimal,split,1,1,dark,zh-Hant,360,130,5,synthetic-long,1,Chinese preview
+CHINESE
+} | cmp - validation/matrix.csv
 git diff --exit-code "$CANDIDATE" HEAD -- . ':(exclude)validation/' ':(exclude).github/workflows/pr18.yml'
 git merge-base --is-ancestor "$CONTROL" "$CANDIDATE"
 git merge-base --is-ancestor "$BEFORE" "$CANDIDATE"
